@@ -2,4 +2,4 @@
 
 This is the folder structure I use when making Roblox games, the biggest change is that I'm incorporating AI-native properties (MCP, skills, md files) so I can have some LLM code isntead of me :>
 
-The initial state is still mostly Rojo, but I want to definitely change that. My intention is to structure my games such that it utilizes a monolith structure for the things in ReplicatedStorage, but the devils in the details.
+The initial state is still mostly Rojo, but I want to definitely change that. My intention is to structure my games such that it utilizes a monolith structure so I don't repeat and boilerplate code + maybe the modules in ReplicatedStorage, but the devils in the details.
