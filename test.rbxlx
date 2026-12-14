@@ -117,18 +117,18 @@
 		<Item class="Camera" referent="RBXD7561390F4274035B83257439B6E184D">
 			<Properties>
 				<CoordinateFrame name="CFrame">
-					<X>17.6302319</X>
-					<Y>45.9227486</Y>
-					<Z>32.1695251</Z>
-					<R00>-0.985998213</R00>
-					<R01>0.0661245063</R01>
-					<R02>-0.153085634</R02>
-					<R10>-0</R10>
-					<R11>0.918020308</R11>
-					<R12>0.396533787</R12>
-					<R20>0.166756302</R20>
-					<R21>0.390981615</R21>
-					<R22>-0.905166209</R22>
+					<X>15.9460802</X>
+					<Y>45.2330284</Y>
+					<Z>33.8126984</Z>
+					<R00>-0.0836917385</R00>
+					<R01>0.0514925458</R01>
+					<R02>-0.99516046</R02>
+					<R10>4.65661343e-10</R10>
+					<R11>0.998664141</R11>
+					<R12>0.0516738333</R12>
+					<R20>0.99649173</R20>
+					<R21>0.00432467228</R21>
+					<R22>-0.0835799277</R22>
 				</CoordinateFrame>
 				<Ref name="CameraSubject">null</Ref>
 				<token name="CameraType">0</token>
@@ -819,8 +819,100 @@ gcLgc4RKxr21zq2UlJSM]]></BinaryString>
 			</Properties>
 			<Item class="LocalScript" referent="9">
 				<Properties>
-					<ProtectedString name="Source"><![CDATA[print("Hello world, from client!")
-]]></ProtectedString>
+					<ProtectedString name="Source"><![CDATA[local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Player = Players.LocalPlayer
+
+local Maid = require(ReplicatedStorage.Shared.Modules.Maid)
+local loader = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("loader"))
+
+local modules = {}
+
+local function LoadComponent(Item)
+    if not Item:IsA("ModuleScript") then
+        return
+    end
+
+    if Item.Name:sub(1, 1) == "_" then
+        -- Skip scripts prefixed with this
+        return
+    end
+
+    require(Item)
+end
+
+local function LoadModule(module: ModuleScript)
+    if module:IsA("ModuleScript") then
+        local m = require(module)
+        modules[module.Name] = m
+        if typeof(m) == "table" then
+            if m["Start"] ~= nil and typeof(m["Start"]) == "function" then
+                task.spawn(function()
+                    m:Start()
+                end)
+            end
+        end
+    end
+end
+
+local function Recurse(Root, Operator)
+    for _, Item in pairs(Root:GetChildren()) do
+        Operator(Item)
+        Recurse(Item, Operator)
+    end
+end
+
+if not game:IsLoaded() then
+    game.Loaded:Wait()
+end
+
+CollectionService:AddTag(game:GetService("Workspace"), "Workspace")
+
+local function inject(component_instance)
+	component_instance.Maid = Maid.new() -- create a cleaner and throw it into the component_instance
+    --component_instance.Courier = courier
+end
+
+loader.set_inject_function(inject)
+
+--[[repeat
+    task.wait()
+until Player:GetAttribute("DataLoaded") == true]]--
+
+Recurse(script:WaitForChild("Components"), LoadComponent)
+Recurse(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Components"), LoadComponent)
+
+for _, module in pairs(script.Modules:GetChildren()) do
+    LoadModule(module)
+end
+
+script.Modules.ChildAdded:Connect(LoadModule)
+
+local tagsToAddToCharacter={
+}
+
+local function characterAdded(character)
+    for _, tag in pairs(tagsToAddToCharacter) do
+        if not CollectionService:HasTag(character, tag) then
+            CollectionService:AddTag(character, tag)
+        end
+    end
+end
+
+if Player.Character then
+    characterAdded(Player.Character)
+end
+
+Player.CharacterAdded:Connect(characterAdded)
+
+--[[for attribute, value in pairs(modules["DefaultLocalPlayerAttributes"]) do
+    Player:SetAttribute(attribute, value)
+end]]--
+
+--[[local PlayerLoaded = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("PlayerLoaded") :: RemoteEvent
+PlayerLoaded:FireServer()]]--]]></ProtectedString>
 					<bool name="Disabled">false</bool>
 					<Content name="LinkedSource"><null></null></Content>
 					<token name="RunContext">0</token>
@@ -835,6 +927,48 @@ gcLgc4RKxr21zq2UlJSM]]></BinaryString>
 					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 					<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200001419</UniqueId>
 				</Properties>
+				<Item class="Folder" referent="RBX28E338BF704F4836BFA6B5AE7A301EA7">
+					<Properties>
+						<Content name="ExplorerIconContent">
+							<null></null>
+						</Content>
+						<Color3 name="IconTint">
+							<R>0</R>
+							<G>0</G>
+							<B>0</B>
+						</Color3>
+						<BinaryString name="AttributesSerialize"></BinaryString>
+						<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+						<bool name="DefinesCapabilities">false</bool>
+						<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+						<string name="Name">Components</string>
+						<BinaryString name="SerializedOverrides"></BinaryString>
+						<int64 name="SourceAssetId">-1</int64>
+						<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+						<UniqueId name="UniqueId">1fae93bbb0b6701a0b310682000024b5</UniqueId>
+					</Properties>
+				</Item>
+				<Item class="Folder" referent="RBX226C73C3079E4AD4BD4401B3B0FD1D38">
+					<Properties>
+						<Content name="ExplorerIconContent">
+							<null></null>
+						</Content>
+						<Color3 name="IconTint">
+							<R>0</R>
+							<G>0</G>
+							<B>0</B>
+						</Color3>
+						<BinaryString name="AttributesSerialize"></BinaryString>
+						<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+						<bool name="DefinesCapabilities">false</bool>
+						<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+						<string name="Name">Modules</string>
+						<BinaryString name="SerializedOverrides"></BinaryString>
+						<int64 name="SourceAssetId">-1</int64>
+						<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+						<UniqueId name="UniqueId">1fae93bbb0b6701a0b310682000024b6</UniqueId>
+					</Properties>
+				</Item>
 			</Item>
 		</Item>
 		<Item class="StarterCharacterScripts" referent="RBX81DF215490754AFC888B91CDA490A065">
@@ -1182,9 +1316,45 @@ gcLgc4RKxr21zq2UlJSM]]></BinaryString>
 			<Item class="ModuleScript" referent="RBX4DB2BA88728C4EA4B3E8AE887D5FAB21">
 				<Properties>
 					<Content name="LinkedSource"><null></null></Content>
-					<ProtectedString name="Source"><![CDATA[return function()
-	print("Hello, world!")
-end
+					<ProtectedString name="Source"><![CDATA[local Packet = require(script._Packet)
+
+return{
+	--[[
+	
+	here are some few shot exemplars of packets being made in this module, feel free to use it as reference when asked to make remote events
+
+	GetPlayerData = Packet("GetPlayerData",
+		{
+			Equipment = {
+				Trails = {Packet.String},
+				Titles = {Packet.String},
+				Pets = {Packet.String},
+				Gears = {Packet.String}
+			}, 
+			Equipped = {
+				Trail = Packet.String,
+				Title = Packet.String,
+				Pet = Packet.String,
+				Gears = {Packet.String},
+				PremiumGears = {Packet.String}
+			} 
+		}),
+	RequestGear = Packet("RequestGear", Packet.String, Packet.Boolean8):Response(Packet.String),
+	RequestTitle = Packet("RequestTitle", Packet.String, Packet.Boolean8):Response(Packet.String),
+	RequestCode = Packet("RequestCode", Packet.String):Response(Packet.NumberS8,Packet.String),
+	RequestTrail = Packet("RequestTrail", Packet.String, Packet.NumberS8):Response(Packet.Boolean8),
+	UnboxVisual = Packet("UnboxVisual",Packet.String, Packet.Any),
+	RequestEquip = Packet("RequestEquip",Packet.String,Packet.String):Response(Packet.Boolean8),
+	RequestUpgrade = Packet("RequestUpgrade",Packet.String):Response(Packet.Boolean8),
+	BallEat = Packet("BallEat",{Size = Packet.Vector3S16 , BrickColor = Packet.BrickColor, Ball = Packet.Instance}),
+	AdjustBall = Packet("AdjustBall",Packet.Instance, Packet.Instance, Packet.NumberU16),
+	PlaySound = Packet("PlaySound", Packet.String),
+	AlertPlayer = Packet("AlertPlayer", Packet.String, Packet.NumberU8),
+	FreeChest = Packet("FreeChest"),
+	RequestRevive = Packet("RequestRevive")
+	
+	]]--
+}
 ]]></ProtectedString>
 					<string name="ScriptGuid">{AB36C4E1-B5E1-4260-988F-B89BADD2C40D}</string>
 					<BinaryString name="AttributesSerialize"></BinaryString>
@@ -4147,1971 +4317,400 @@ return {
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="ModuleScript" referent="RBX117B1DCB0EA642079622117331012CA6">
-						<Properties>
-							<Content name="LinkedSource"><null></null></Content>
-							<ProtectedString name="Source"><![CDATA[--!strict
-
-
---[[
-	S8		Minimum: -128			Maximum: 127
-	S16		Minimum: -32768			Maximum: 32767
-	S24		Minimum: -8388608		Maximum: 8388607
-	S32		Minimum: -2147483648	Maximum: 2147483647
-
-	U8		Minimum: 0				Maximum: 255
-	U16		Minimum: 0				Maximum: 65535
-	U24		Minimum: 0				Maximum: 16777215
-	U32		Minimum: 0				Maximum: 4294967295
-
-	F16		±2048					[65520]
-	F24		±262144					[4294959104]
-	F32		±16777216				[170141183460469231731687303715884105728]
-	F64		±9007199254740992		[huge]
-]]
-
-
--- Types
-export type Types = {
-	Any:					any,
-	Static:					any,
-	Nil:					nil,
-	NumberS8:				number,
-	NumberS16:				number,
-	NumberS24:				number,
-	NumberS32:				number,
-	NumberU4:				{number},
-	NumberU8:				number,
-	NumberU16:				number,
-	NumberU24:				number,
-	NumberU32:				number,
-	NumberF16:				number,
-	NumberF24:				number,
-	NumberF32:				number,
-	NumberF64:				number,
-	Boolean1:				{boolean},
-	Boolean8:				boolean,
-	Characters:				string,
-	String:					string,
-	Buffer:					buffer,
-	Vector2S16:				Vector2,
-	Vector2F24:				Vector2,
-	Vector2F32:				Vector2,
-	Vector3S16:				Vector3,
-	Vector3F24:				Vector3,
-	Vector3F32:				Vector3,
-	CFrameF24U8:			CFrame,
-	CFrameF32U8:			CFrame,
-	CFrameF32U16:			CFrame,
-	NumberRange:			NumberRange,
-	NumberSequence:			NumberSequence,
-	Color3:					Color3,
-	ColorSequence:			ColorSequence,
-	BrickColor:				BrickColor,
-	UDim:					UDim,
-	UDim2:					UDim2,
-	Rect:					Rect,
-	Region3:				Region3,
-	EnumItem:				EnumItem,
-	Instance:				Instance,
-}
-
-
--- Varables
-local names = {}			:: Types
-local reads = {}			:: {[string]: (cursor: any) -> any}
-local writes = {}			:: {[string]: (cursor: any, value: any) -> ()}
-local types = {
-	Nil =					"nil",
-	NumberS8 =				"number",
-	NumberS16 =				"number",
-	NumberS24 =				"number",
-	NumberS32 =				"number",
-	NumberU4 =				"table",
-	NumberU8 =				"number",
-	NumberU16 =				"number",
-	NumberU24 =				"number",
-	NumberU32 =				"number",
-	NumberF16 =				"number",
-	NumberF24 =				"number",
-	NumberF32 =				"number",
-	NumberF64 =				"number",
-	Boolean1 =				"table",
-	Boolean8 =				"boolean",
-	Characters =			"string",
-	String =				"string",
-	Buffer =				"buffer",
-	Vector2S16 =			"Vector2",
-	Vector2F24 =			"Vector2",
-	Vector2F32 =			"Vector2",
-	Vector3S16 =			"Vector3",
-	Vector3F24 =			"Vector3",
-	Vector3F32 =			"Vector3",
-	CFrameF24U8 =			"CFrame",
-	CFrameF32U8 =			"CFrame",
-	CFrameF32U16 =			"CFrame",
-	NumberRange =			"NumberRange",
-	NumberSequence =		"NumberSequence",
-	Color3 =				"Color3",
-	ColorSequence =			"ColorSequence",
-	BrickColor =			"BrickColor",
-	UDim =					"UDim",
-	UDim2 =					"UDim2",
-	Rect =					"Rect",
-	Region3 =				"Region3",
-	EnumItem =				"EnumItem",
-	Instance =				"Instance",
-}
-
-
--- Initialize
-for index, moduleScript in script:GetChildren() do
-	local typeFunctions = require(moduleScript) :: any
-	names[moduleScript.Name] = moduleScript.Name
-	reads[moduleScript.Name] = typeFunctions.Read
-	writes[moduleScript.Name] = typeFunctions.Write
-end
-
-return {Names = names, Types = types, Reads = reads, Writes = writes}]]></ProtectedString>
-							<string name="ScriptGuid">{6AE0377E-D563-4A14-BE65-CC463E0BF8A9}</string>
-							<BinaryString name="AttributesSerialize"></BinaryString>
-							<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-							<bool name="DefinesCapabilities">false</bool>
-							<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-							<string name="Name">Types</string>
-							<BinaryString name="SerializedOverrides"></BinaryString>
-							<int64 name="SourceAssetId">-1</int64>
-							<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-							<UniqueId name="UniqueId">1fae93bbb0b6701a0b3106820000231c</UniqueId>
-						</Properties>
-						<Item class="ModuleScript" referent="RBX41FAA180496343948C664F72D9AC2C67">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-
--- Varables
-local read = {}			:: {[number]: (cursor: Cursor.Cursor) -> any}
-local write = {}		:: {[string]: (cursor: Cursor.Cursor, value:any) -> ()}
-
-
--- Nil
-read[0] = function(cursor: any)
-	return nil
-end
-
-write["nil"] = function(cursor: any, value: nil)
-	cursor:Allocate(1)
-	buffer.writeu8(cursor.Buffer, cursor.Index, 0)
-	cursor.Index += 1
-end
-
-
--- Number
-read[1] = function(cursor) return -cursor:ReadU1() end
-read[2] = function(cursor) return -cursor:ReadU2() end
-read[3] = function(cursor) return -cursor:ReadU3() end
-read[4] = function(cursor) return -cursor:ReadU4() end
-read[5] = function(cursor) return cursor:ReadU1() end
-read[6] = function(cursor) return cursor:ReadU2() end
-read[7] = function(cursor) return cursor:ReadU3() end
-read[8] = function(cursor) return cursor:ReadU4() end
-read[9] = function(cursor) return cursor:ReadF4() end
-
-write.number = function(cursor, value: number)
-	if value % 1 == 0 then
-		if value < 0 then
-			if value > -256 then
-				cursor:Allocate(2) cursor:WriteU1(1) cursor:WriteU1(-value)
-			elseif value > -65536 then
-				cursor:Allocate(3) cursor:WriteU1(2) cursor:WriteU2(-value)
-			elseif value > -16777216 then
-				cursor:Allocate(4) cursor:WriteU1(3) cursor:WriteU3(-value)
-			else
-				cursor:Allocate(5) cursor:WriteU1(4) cursor:WriteU4(-value)
-			end
-		else
-			if value < 256 then
-				cursor:Allocate(2) cursor:WriteU1(5) cursor:WriteU1(value)
-			elseif value < 65536 then
-				cursor:Allocate(3) cursor:WriteU1(6) cursor:WriteU2(value)
-			elseif value < 16777216 then
-				cursor:Allocate(4) cursor:WriteU1(7) cursor:WriteU3(value)
-			else
-				cursor:Allocate(5) cursor:WriteU1(8) cursor:WriteU4(value)
-			end
-		end
-	else
-		cursor:Allocate(5) cursor:WriteU1(9) cursor:WriteF4(value)
-	end
-end
-
-
--- Boolean
-read[10] = function(cursor)
-	return cursor:ReadU1() == 1
-end
-
-write.boolean = function(cursor, value: boolean)
-	cursor:Allocate(2)
-	cursor:WriteU1(10)
-	cursor:WriteU1(if value then 1 else 0)
-end
-
-
--- String
-read[11] = function(cursor)
-	return cursor:ReadString(cursor:ReadU1())
-end
-
-write.string = function(cursor, value: string)
-	cursor:Allocate(2 + #value)
-	cursor:WriteU1(11)
-	cursor:WriteU1(#value)
-	cursor:WriteString(value)
-end
-
-
--- Buffer
-read[12] = function(cursor)
-	return cursor:ReadBuffer(cursor:ReadU1())
-end
-
-write.buffer = function(cursor, value: buffer)
-	local length = buffer.len(value)
-	cursor:Allocate(2 + length)
-	cursor:WriteU1(12)
-	cursor:WriteU1(length)
-	cursor:WriteBuffer(value)
-end
-
-
--- Vector2
-read[13] = function(cursor)
-	return Vector2.new(cursor:ReadF4(), cursor:ReadF4())
-end
-
-write.Vector2 = function(cursor, value: Vector2)
-	cursor:Allocate(9)
-	cursor:WriteU1(13)
-	cursor:WriteF4(value.X)
-	cursor:WriteF4(value.Y)
-end
-
-
--- Vector3
-read[14] = function(cursor)
-	return Vector3.new(cursor:ReadF4(), cursor:ReadF4(), cursor:ReadF4())
-end
-
-write.Vector3 = function(cursor, value: Vector3)
-	cursor:Allocate(13)
-	cursor:WriteU1(14)
-	cursor:WriteF4(value.X)
-	cursor:WriteF4(value.Y)
-	cursor:WriteF4(value.Z)
-end
-
-
--- CFrame
-read[15] = function(cursor)
-	return CFrame.fromEulerAnglesXYZ(
-		cursor:ReadU2() / 10430.219195527361,
-		cursor:ReadU2() / 10430.219195527361,
-		cursor:ReadU2() / 10430.219195527361
-	) + Vector3.new(
-		cursor:ReadF4(),
-		cursor:ReadF4(),
-		cursor:ReadF4()
-	)
-end
-
-write.CFrame = function(cursor, value: CFrame)
-	cursor:Allocate(19)
-	cursor:WriteU1(15)
-	local rx, ry, rz = value:ToEulerAnglesXYZ()
-	cursor:WriteU2(rx * 10430.219195527361 + 0.5)
-	cursor:WriteU2(ry * 10430.219195527361 + 0.5)
-	cursor:WriteU2(rz * 10430.219195527361 + 0.5)
-	cursor:WriteF4(value.X)
-	cursor:WriteF4(value.Y)
-	cursor:WriteF4(value.Z)
-end
-
-
--- NumberRange
-read[16] = function(cursor)
-	return NumberRange.new(cursor:ReadF4(), cursor:ReadF4())
-end
-
-write.NumberRange = function(cursor, value: NumberRange)
-	cursor:Allocate(9)
-	cursor:WriteU1(16)
-	cursor:WriteF4(value.Min)
-	cursor:WriteF4(value.Max)
-end
-
-
--- NumberSequence
-read[17] = function(cursor)
-	local length = cursor:ReadU1()
-	local keypoints = table.create(length)
-	for index = 1, cursor:ReadU1() do
-		table.insert(keypoints, NumberSequenceKeypoint.new(
-			cursor:ReadU1() / 255,
-			cursor:ReadU1() / 255,
-			cursor:ReadU1() / 255
-			))
-	end
-	return NumberSequence.new(keypoints)
-end
-
-write.NumberSequence = function(cursor, value: NumberSequence)
-	local length = #value.Keypoints
-	cursor:Allocate(2 + length * 3)
-	cursor:WriteU1(17)
-	cursor:WriteU1(length)
-	for index, keypoint in value.Keypoints do
-		cursor:WriteU1(keypoint.Time * 255 + 0.5)
-		cursor:WriteU1(keypoint.Value * 255 + 0.5)
-		cursor:WriteU1(keypoint.Envelope * 255 + 0.5)
-	end
-end
-
-
--- Color3
-read[18] = function(cursor)
-	return Color3.fromRGB(cursor:ReadU1(), cursor:ReadU1(), cursor:ReadU1())
-end
-
-write.Color3 = function(cursor, value: Color3)
-	cursor:Allocate(4)
-	cursor:WriteU1(18)
-	cursor:WriteU1(value.R * 255 + 0.5)
-	cursor:WriteU1(value.G * 255 + 0.5)
-	cursor:WriteU1(value.B * 255 + 0.5)
-end
-
-
--- ColorSequence
-read[19] = function(cursor)
-	local length = cursor:ReadU1()
-	local keypoints = table.create(length)
-	for index = 1, cursor:ReadU1() do
-		table.insert(keypoints, ColorSequenceKeypoint.new(
-			cursor:ReadU1() / 255,
-			Color3.fromRGB(cursor:ReadU1(), cursor:ReadU1(), cursor:ReadU1())
-			))
-	end
-	return ColorSequence.new(keypoints)
-end
-
-write.ColorSequence = function(cursor, value: ColorSequence)
-	local length = #value.Keypoints
-	cursor:Allocate(2 + length * 4)
-	cursor:WriteU1(19)
-	cursor:WriteU1(length)
-	for index, keypoint in value.Keypoints do
-		cursor:WriteU1(keypoint.Time * 255 + 0.5)
-		cursor:WriteU1(keypoint.Value.R * 255 + 0.5)
-		cursor:WriteU1(keypoint.Value.G * 255 + 0.5)
-		cursor:WriteU1(keypoint.Value.B * 255 + 0.5)
-	end
-end
-
-
--- BrickColor
-read[20] = function(cursor)
-	return BrickColor.new(cursor:ReadU2())
-end
-
-write.BrickColor = function(cursor, value: BrickColor)
-	cursor:Allocate(3)
-	cursor:WriteU1(20)
-	cursor:WriteU2(value.Number)
-end
-
-
--- UDim
-read[21] = function(cursor)
-	return UDim.new(cursor:ReadS2() / 1000, cursor:ReadS2())
-end
-
-write.UDim = function(cursor, value: UDim)
-	cursor:Allocate(5)
-	cursor:WriteU1(21)
-	cursor:WriteS2(value.Scale * 1000 + 0.5)
-	cursor:WriteS2(value.Offset)
-end
-
-
--- UDim2
-read[22] = function(cursor)
-	return UDim2.new(cursor:ReadS2() / 1000, cursor:ReadS2(), cursor:ReadS2() / 1000, cursor:ReadS2())
-end
-
-write.UDim2 = function(cursor, value: UDim2)
-	cursor:Allocate(9)
-	cursor:WriteU1(22)
-	cursor:WriteS2(value.X.Scale * 1000 + 0.5)
-	cursor:WriteS2(value.X.Offset)
-	cursor:WriteS2(value.Y.Scale * 1000 + 0.5)
-	cursor:WriteS2(value.Y.Offset)
-end
-
-
--- Rect
-read[23] = function(cursor)
-	return Rect.new(cursor:ReadF4(), cursor:ReadF4(), cursor:ReadF4(), cursor:ReadF4())
-end
-
-write.Rect = function(cursor, value: Rect)
-	cursor:Allocate(17)
-	cursor:WriteU1(23)
-	cursor:WriteF4(value.Min.X)
-	cursor:WriteF4(value.Min.Y)
-	cursor:WriteF4(value.Max.X)
-	cursor:WriteF4(value.Max.Y)
-end
-
-
--- Region3
-read[24] = function(cursor)
-	return Region3.new(
-		Vector3.new(cursor:ReadF4(), cursor:ReadF4(), cursor:ReadF4()),
-		Vector3.new(cursor:ReadF4(), cursor:ReadF4(), cursor:ReadF4())
-	)
-end
-
-write.Region3 = function(cursor, value: Region3)
-	cursor:Allocate(25)
-	cursor:WriteU1(24)
-	local halfSize = value.Size / 2
-	local minimum = value.CFrame.Position - halfSize
-	local maximum = value.CFrame.Position + halfSize
-	cursor:WriteF4(minimum.X)
-	cursor:WriteF4(minimum.Y)
-	cursor:WriteF4(minimum.Z)
-	cursor:WriteF4(maximum.X)
-	cursor:WriteF4(maximum.Y)
-	cursor:WriteF4(maximum.Z)
-end
-
-
--- Instance
-read[25] = function(cursor)
-	return cursor:ReadInstance()
-end
-
-write.Instance = function(cursor, value: Instance)
-	cursor:Allocate(1)
-	cursor:WriteU1(25)
-	cursor:WriteInstance(value)
-end
-
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		return read[cursor:ReadU1()](cursor)
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: any)
-		write[typeof(value)](cursor, value)
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{8788A681-EEEB-4CD8-82CC-30BA7DE12D2D}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">Any</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b3106820000231d</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX115ED4BC5EEB40B7AAE19B2F852FFABD">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		local offset = cursor.Index * 8
-		local value1 = buffer.readbits(cursor.Buffer, offset + 0, 1) == 1
-		local value2 = buffer.readbits(cursor.Buffer, offset + 1, 1) == 1
-		local value3 = buffer.readbits(cursor.Buffer, offset + 2, 1) == 1
-		local value4 = buffer.readbits(cursor.Buffer, offset + 3, 1) == 1
-		local value5 = buffer.readbits(cursor.Buffer, offset + 4, 1) == 1
-		local value6 = buffer.readbits(cursor.Buffer, offset + 5, 1) == 1
-		local value7 = buffer.readbits(cursor.Buffer, offset + 6, 1) == 1
-		local value8 = buffer.readbits(cursor.Buffer, offset + 7, 1) == 1
-		cursor.Index += 1
-		return {value1, value2, value3, value4, value5, value6, value7, value8}
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: {boolean})
-		cursor:Allocate(1)
-		local offset = cursor.Index * 8
-		buffer.writebits(cursor.Buffer, offset + 0, 1, if value[1] then 1 else 0)
-		buffer.writebits(cursor.Buffer, offset + 1, 1, if value[2] then 1 else 0)
-		buffer.writebits(cursor.Buffer, offset + 2, 1, if value[3] then 1 else 0)
-		buffer.writebits(cursor.Buffer, offset + 3, 1, if value[4] then 1 else 0)
-		buffer.writebits(cursor.Buffer, offset + 4, 1, if value[5] then 1 else 0)
-		buffer.writebits(cursor.Buffer, offset + 5, 1, if value[6] then 1 else 0)
-		buffer.writebits(cursor.Buffer, offset + 6, 1, if value[7] then 1 else 0)
-		buffer.writebits(cursor.Buffer, offset + 7, 1, if value[8] then 1 else 0)
-		cursor.Index += 1
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{ED5938DD-1717-4469-B750-2E0C5363AAF1}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">Boolean1</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b3106820000231e</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBXE45DA1137ABC49C0AA40080BAD599E8B">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		return cursor:ReadU1() == 1
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: boolean)
-		cursor:Allocate(1)
-		cursor:WriteU1(if value then 1 else 0)
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{89CE1502-9057-4673-A82B-8F2A71091D5D}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">Boolean8</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b3106820000231f</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX6A48DABF1DFC491CB6371D7E3EEB9A72">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		return BrickColor.new(cursor:ReadU2())
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: BrickColor)
-		cursor:Allocate(2)
-		cursor:WriteU2(value.Number)
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{CE03B889-986C-44A1-8246-C1BC9308D924}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">BrickColor</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002320</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX180EC38ED87E48A8B9D723FA50588D37">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		return cursor:ReadBuffer(cursor:ReadU1())
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: buffer)
-		local length = buffer.len(value)
-		cursor:Allocate(1 + length)
-		cursor:WriteU1(length)
-		cursor:WriteBuffer(value)
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{9725F23E-B2CF-4DC8-AB2D-A251D02045F6}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">Buffer</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002321</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX6935EDBEEE7D46BF8D4C78DECB50EDAB">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-	
-	Read = function(cursor: Cursor.Cursor)
-		return CFrame.fromEulerAnglesXYZ(
-			cursor:ReadU1() / 40.58451048843331,
-			cursor:ReadU1() / 40.58451048843331,
-			cursor:ReadU1() / 40.58451048843331
-		) + Vector3.new(
-			cursor:ReadF3(),
-			cursor:ReadF3(),
-			cursor:ReadF3()
-		)
-	end,
-	
-	Write = function(cursor: Cursor.Cursor, value: CFrame)
-		cursor:Allocate(12)
-		local rx, ry, rz = value:ToEulerAnglesXYZ()
-		cursor:WriteU1(rx * 40.58451048843331 + 0.5)
-		cursor:WriteU1(ry * 40.58451048843331 + 0.5)
-		cursor:WriteU1(rz * 40.58451048843331 + 0.5)
-		cursor:WriteF3(value.X)
-		cursor:WriteF3(value.Y)
-		cursor:WriteF3(value.Z)
-	end,
-	
-}]]></ProtectedString>
-								<string name="ScriptGuid">{EAA7ACAB-DB34-4CAD-B235-83D8B812D401}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">CFrameF24U8</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002322</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBXF051CD28D926480BB708C2524A7E1F60">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-	
-	Read = function(cursor: Cursor.Cursor)
-		return CFrame.fromEulerAnglesXYZ(
-			cursor:ReadU2() / 10430.219195527361,
-			cursor:ReadU2() / 10430.219195527361,
-			cursor:ReadU2() / 10430.219195527361
-		) + Vector3.new(
-			cursor:ReadF4(),
-			cursor:ReadF4(),
-			cursor:ReadF4()
-		)
-	end,
-	
-	Write = function(cursor: Cursor.Cursor, value: CFrame)
-		cursor:Allocate(18)
-		local rx, ry, rz = value:ToEulerAnglesXYZ()
-		cursor:WriteU2(rx * 10430.219195527361 + 0.5)
-		cursor:WriteU2(ry * 10430.219195527361 + 0.5)
-		cursor:WriteU2(rz * 10430.219195527361 + 0.5)
-		cursor:WriteF4(value.X)
-		cursor:WriteF4(value.Y)
-		cursor:WriteF4(value.Z)
-	end,
-	
-}]]></ProtectedString>
-								<string name="ScriptGuid">{68676A43-C789-4C3A-9227-270DE82884B9}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">CFrameF32U16</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002323</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBXE0569E0CB741436AAD9E53849061F855">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-	
-	Read = function(cursor: Cursor.Cursor)
-		return CFrame.fromEulerAnglesXYZ(
-			cursor:ReadU1() / 40.58451048843331,
-			cursor:ReadU1() / 40.58451048843331,
-			cursor:ReadU1() / 40.58451048843331
-		) + Vector3.new(
-			cursor:ReadF4(),
-			cursor:ReadF4(),
-			cursor:ReadF4()
-		)
-	end,
-	
-	Write = function(cursor: Cursor.Cursor, value: CFrame)
-		cursor:Allocate(15)
-		local rx, ry, rz = value:ToEulerAnglesXYZ()
-		cursor:WriteU1(rx * 40.58451048843331 + 0.5)
-		cursor:WriteU1(ry * 40.58451048843331 + 0.5)
-		cursor:WriteU1(rz * 40.58451048843331 + 0.5)
-		cursor:WriteF4(value.X)
-		cursor:WriteF4(value.Y)
-		cursor:WriteF4(value.Z)
-	end,
-	
-}]]></ProtectedString>
-								<string name="ScriptGuid">{8B374B10-B039-49CE-892C-34BA41B63F3C}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">CFrameF32U8</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002324</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX50C62717846C4E7EB70A315AB528CB46">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
--- Recommended character array lengths: 2, 4, 8, 16, 32, 64, 128, 256
-
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-
--- Varables
-local indices = {}
-local characters = {[0] =
-	" ", ".", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "C", "D",
-	"E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T",
-	"U", "V", "W", "X", "Y", "Z", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j",
-	"k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
-}
-
-
--- Initialize
-for index, value in characters do indices[value] = index end
-local bits = math.ceil(math.log(#characters + 1, 2))
-local bytes = bits / 8
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		local length = cursor:ReadU1()
-		local bytes = math.ceil(length * bytes)
-		local characterArray = table.create(length)
-		local offset = cursor.Index * 8
-		for index = 1, length do
-			table.insert(characterArray, characters[buffer.readbits(cursor.Buffer, offset, bits)])
-			offset += bits
-		end
-		cursor.Index += bytes
-		return table.concat(characterArray)
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: string)
-		local bytes = math.ceil(#value * bytes)
-		cursor:Allocate(1 + bytes)
-		cursor:WriteU1(#value)
-		local offset = cursor.Index * 8
-		for index = 1, #value do
-			buffer.writebits(cursor.Buffer, offset, bits, indices[value:sub(index, index)])
-			offset += bits
-		end
-		cursor.Index += bytes
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{138CA707-4525-4B36-9EB3-F6E80D75F96A}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">Characters</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002325</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX695F68C1F70E4366889111AAE3BA7B52">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-	
-	Read = function(cursor: Cursor.Cursor)
-		return Color3.fromRGB(cursor:ReadU1(), cursor:ReadU1(), cursor:ReadU1())
-	end,
-	
-	Write = function(cursor: Cursor.Cursor, value: Color3)
-		cursor:Allocate(3)
-		cursor:WriteU1(value.R * 255 + 0.5)
-		cursor:WriteU1(value.G * 255 + 0.5)
-		cursor:WriteU1(value.B * 255 + 0.5)
-	end,
-	
-}]]></ProtectedString>
-								<string name="ScriptGuid">{E78106E3-FC3E-475E-87B2-5F789B04D6E4}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">Color3</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002326</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX40A44994EBBB4A8D80B793509895C953">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-	
-	Read = function(cursor: Cursor.Cursor)
-		local length = cursor:ReadU1()
-		local keypoints = table.create(length)
-		for index = 1, cursor:ReadU1() do
-			table.insert(keypoints, ColorSequenceKeypoint.new(
-				cursor:ReadU1() / 255,
-				Color3.fromRGB(cursor:ReadU1(), cursor:ReadU1(), cursor:ReadU1())
-			))
-		end
-		return ColorSequence.new(keypoints)
-	end,
-	
-	Write = function(cursor: Cursor.Cursor, value: ColorSequence)
-		local length = #value.Keypoints
-		cursor:Allocate(1 + length * 4)
-		cursor:WriteU1(length)
-		for index, keypoint in value.Keypoints do
-			cursor:WriteU1(keypoint.Time * 255 + 0.5)
-			cursor:WriteU1(keypoint.Value.R * 255 + 0.5)
-			cursor:WriteU1(keypoint.Value.G * 255 + 0.5)
-			cursor:WriteU1(keypoint.Value.B * 255 + 0.5)
-		end
-	end,
-	
-}]]></ProtectedString>
-								<string name="ScriptGuid">{8396111A-6E86-435F-8570-889AF9AAA182}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">ColorSequence</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002327</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX3223ACA4718D4B2DBBD3E09723578331">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-
--- Varables
-local indices = {}
-local values = Enum:GetEnums() :: {any} -- fix type checking bug
-
-
--- Initialize
-for index, value in values do indices[value] = index end
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		local offset = cursor.Index * 8
-		cursor.Index += 3
-		return values[buffer.readbits(cursor.Buffer, offset + 0, 12)]:FromValue(buffer.readbits(cursor.Buffer, offset + 12, 12))
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: EnumItem)
-		cursor:Allocate(3)
-		local offset = cursor.Index * 8
-		buffer.writebits(cursor.Buffer, offset + 0, 12, indices[value.EnumType])
-		buffer.writebits(cursor.Buffer, offset + 12, 12, value.Value)
-		cursor.Index += 3
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{91DD862D-455A-44C7-9467-FCECAE6DDF94}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">EnumItem</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002328</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX59391919DB28495EA348B998B72DD8E7">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		return cursor:ReadInstance()
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: Instance)
-		cursor:WriteInstance(value)
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{131F4DB0-5DE7-432E-BA71-9F4889C5CA6A}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">Instance</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002329</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX0C32EA34996E45B08131C3512AC1F543">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		return nil
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: nil)
-		
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{F5DF91F6-84A7-4DB6-A891-60963F6F14DE}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">Nil</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b3106820000232a</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBXA04AA041BF694ACC996EC766BF2252FD">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		return cursor:ReadF2()
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: number)
-		cursor:Allocate(2)
-		cursor:WriteF2(value)
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{3E1B063A-25D0-45A7-82C4-62F31FD6BFFC}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">NumberF16</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b3106820000232b</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBXB72E9AF3397C47F8AF6BCA7D4F4AB478">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		return cursor:ReadF3()
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: number)
-		cursor:Allocate(3)
-		cursor:WriteF3(value)
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{3D6E73F1-4E7B-4D33-8B37-DA996AA8CE6A}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">NumberF24</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b3106820000232c</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBXEC8E74BCD4C94133AA2396410E7D6E19">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		return cursor:ReadF4()
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: number)
-		cursor:Allocate(4)
-		cursor:WriteF4(value)
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{8F9E9AD6-A89D-4BD2-8519-991BDB79BFD3}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">NumberF32</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b3106820000232d</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX0653BAE2E53A42F6984A2F863A053BC8">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		return cursor:ReadF8()
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: number)
-		cursor:Allocate(8)
-		cursor:WriteF8(value)
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{FAA73178-C77B-4F78-96D1-694BB8F9C856}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">NumberF64</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b3106820000232e</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBXE23F2161F5E0411CB10D1527ABB2E51E">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-	
-	Read = function(cursor: Cursor.Cursor)
-		return NumberRange.new(cursor:ReadF4(), cursor:ReadF4())
-	end,
-	
-	Write = function(cursor: Cursor.Cursor, value: NumberRange)
-		cursor:Allocate(8)
-		cursor:WriteF4(value.Min)
-		cursor:WriteF4(value.Max)
-	end,
-	
-}]]></ProtectedString>
-								<string name="ScriptGuid">{EEC07DE1-C00D-4FAC-9674-C380BDC73522}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">NumberRange</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b3106820000232f</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX03B53FA567FD4263A5220B9059AF1892">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		return cursor:ReadS2()
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: number)
-		cursor:Allocate(2)
-		cursor:WriteS2(value)
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{4ED09BD9-2FAE-4CE1-90C3-D09AE6546416}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">NumberS16</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002330</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBXEB7B5B88CA154A54B15162930397EAC1">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		return cursor:ReadS2()
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: number)
-		cursor:Allocate(2)
-		cursor:WriteS2(value)
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{87989CED-0F0E-4F88-9328-28DBEB72CEEE}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">NumberS24</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002331</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX3AFBA0915C594A19AD3D6F8B052AC0DB">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		return cursor:ReadS4()
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: number)
-		cursor:Allocate(4)
-		cursor:WriteS4(value)
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{7307CDE9-F81F-4D6E-BDAF-CE587466BA8C}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">NumberS32</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002332</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX0C1AE973506443588E0A146D65FA284F">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		return cursor:ReadS1()
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: number)
-		cursor:Allocate(1)
-		cursor:WriteS1(value)
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{2283048E-7BFA-4CA2-904E-C70AD37B6469}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">NumberS8</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002333</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBXB2B017FB54C14840A2D24C13BBF79B92">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-	
-	Read = function(cursor: Cursor.Cursor)
-		local length = cursor:ReadU1()
-		local keypoints = table.create(length)
-		for index = 1, cursor:ReadU1() do
-			table.insert(keypoints, NumberSequenceKeypoint.new(
-				cursor:ReadU1() / 255,
-				cursor:ReadU1() / 255,
-				cursor:ReadU1() / 255
-			))
-		end
-		return NumberSequence.new(keypoints)
-	end,
-	
-	Write = function(cursor: Cursor.Cursor, value: NumberSequence)
-		local length = #value.Keypoints
-		cursor:Allocate(1 + length * 3)
-		cursor:WriteU1(length)
-		for index, keypoint in value.Keypoints do
-			cursor:WriteU1(keypoint.Time * 255 + 0.5)
-			cursor:WriteU1(keypoint.Value * 255 + 0.5)
-			cursor:WriteU1(keypoint.Envelope * 255 + 0.5)
-		end
-	end,
-	
-}]]></ProtectedString>
-								<string name="ScriptGuid">{9405E07A-421B-461A-868B-9BF794B91D65}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">NumberSequence</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002334</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX9AC7E5CFB05F470C917CBDB94A700658">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		return cursor:ReadU2()
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: number)
-		cursor:Allocate(2)
-		cursor:WriteU2(value)
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{2DB8B4A7-22CA-435C-9FA0-9130C1E6D929}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">NumberU16</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002335</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX1875EBFB6B574C78B69F4FB16E27C9E2">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		return cursor:ReadU3()
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: number)
-		cursor:Allocate(3)
-		cursor:WriteU3(value)
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{00F5E662-9184-49D0-A679-4D683C6936ED}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">NumberU24</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002336</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBXB041CC41052347BA94970909E0F9DA56">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		return cursor:ReadU4()
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: number)
-		cursor:Allocate(4)
-		cursor:WriteU4(value)
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{50996084-1686-44E3-B5CD-AD7B4F1B9CE2}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">NumberU32</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002337</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX162D12A7797F498FAD3DC2FE7E0D17FF">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		local offset = cursor.Index * 8
-		local value1 = buffer.readbits(cursor.Buffer, offset + 0, 4)
-		local value2 = buffer.readbits(cursor.Buffer, offset + 4, 4)
-		cursor.Index += 1
-		return {value1, value2}
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: {number})
-		cursor:Allocate(1)
-		local offset = cursor.Index * 8
-		buffer.writebits(cursor.Buffer, offset + 0, 4, value[1])
-		buffer.writebits(cursor.Buffer, offset + 4, 4, value[2])
-		cursor.Index += 1
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{E0C6D9F2-7F2A-4B89-BD70-A00E28FA9667}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">NumberU4</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002338</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX3EECC35AEDC74AF2AEE55C51434685E9">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		return cursor:ReadU1()
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: number)
-		cursor:Allocate(1)
-		cursor:WriteU1(value)
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{3E5CE6A2-8302-4F81-8D3C-842973607575}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">NumberU8</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002339</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX7811CAA6BF5B4EB1AEA0EE69CC89BD45">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-	
-	Read = function(cursor: Cursor.Cursor)
-		return Rect.new(cursor:ReadF4(), cursor:ReadF4(), cursor:ReadF4(), cursor:ReadF4())
-	end,
-	
-	Write = function(cursor: Cursor.Cursor, value: Rect)
-		cursor:Allocate(16)
-		cursor:WriteF4(value.Min.X)
-		cursor:WriteF4(value.Min.Y)
-		cursor:WriteF4(value.Max.X)
-		cursor:WriteF4(value.Max.Y)
-	end,
-	
-}]]></ProtectedString>
-								<string name="ScriptGuid">{6D21F040-9ED8-4FAA-A863-92DB9D623B11}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">Rect</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b3106820000233a</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX58745C2F9EC44D3C910E8FF80E3054B6">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-	
-	Read = function(cursor: Cursor.Cursor)
-		return Region3.new(
-			Vector3.new(cursor:ReadF4(), cursor:ReadF4(), cursor:ReadF4()),
-			Vector3.new(cursor:ReadF4(), cursor:ReadF4(), cursor:ReadF4())
-		)
-	end,
-	
-	Write = function(cursor: Cursor.Cursor, value: Region3)
-		cursor:Allocate(24)
-		local halfSize = value.Size / 2
-		local minimum = value.CFrame.Position - halfSize
-		local maximum = value.CFrame.Position + halfSize
-		cursor:WriteF4(minimum.X)
-		cursor:WriteF4(minimum.Y)
-		cursor:WriteF4(minimum.Z)
-		cursor:WriteF4(maximum.X)
-		cursor:WriteF4(maximum.Y)
-		cursor:WriteF4(maximum.Z)
-	end,
-	
-}]]></ProtectedString>
-								<string name="ScriptGuid">{3D1D431B-DEEB-4FD8-A4F0-9C8AE608C7DE}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">Region3</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b3106820000233b</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX0D00321D345E43C6BE03D6F32A2A623C">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-
--- Varables
-local indices = {}
-local values: {[any]: any} = {
-	"DataStore Failed To Load",
-	"Another Static String",
-	math.pi,
-	123456789,
-	Vector3.new(1, 2, 3),
-	"You can have upto 255 static values of any type"
-}
-
-
--- Initialize
-for index, value in values do indices[value] = index end
-
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		return values[cursor:ReadU1()]
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: any)
-		cursor:Allocate(1)
-		cursor:WriteU1(indices[value] or 0)
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{B6BB89A4-8B13-4E3B-ADEB-D5FF10A6B4DF}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">Static</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b3106820000233c</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX27C6A2341D654553A3F228352E1264B0">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-
-	Read = function(cursor: Cursor.Cursor)
-		return cursor:ReadString(cursor:ReadU1())
-	end,
-
-	Write = function(cursor: Cursor.Cursor, value: string)
-		cursor:Allocate(1 + #value)
-		cursor:WriteU1(#value)
-		cursor:WriteString(value)
-	end,
-
-}]]></ProtectedString>
-								<string name="ScriptGuid">{D3B284EE-0F4C-4E06-9C37-0F0CC1B790CD}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">String</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b3106820000233d</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX58EE76F5B4B84AA8A72CB8CA35013017">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-	
-	Read = function(cursor: Cursor.Cursor)
-		return UDim.new(cursor:ReadS2() / 1000, cursor:ReadS2())
-	end,
-	
-	Write = function(cursor: Cursor.Cursor, value: UDim)
-		cursor:Allocate(4)
-		cursor:WriteS2(value.Scale * 1000 + 0.5)
-		cursor:WriteS2(value.Offset)
-	end,
-	
-}]]></ProtectedString>
-								<string name="ScriptGuid">{E95F80C9-DBA2-44E3-BF00-C8191DBFE0A7}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">UDim</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b3106820000233e</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBXEB83DE3244E4438F852151CDCAAD2D1A">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-	
-	Read = function(cursor: Cursor.Cursor)
-		return UDim2.new(cursor:ReadS2() / 1000, cursor:ReadS2(), cursor:ReadS2() / 1000, cursor:ReadS2())
-	end,
-	
-	Write = function(cursor: Cursor.Cursor, value: UDim2)
-		cursor:Allocate(8)
-		cursor:WriteS2(value.X.Scale * 1000 + 0.5)
-		cursor:WriteS2(value.X.Offset)
-		cursor:WriteS2(value.Y.Scale * 1000 + 0.5)
-		cursor:WriteS2(value.Y.Offset)
-	end,
-	
-}]]></ProtectedString>
-								<string name="ScriptGuid">{E0AC21AD-311F-46E4-9F18-9BBEE3EA0CE8}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">UDim2</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b3106820000233f</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX43D01B330811454AB1FD1CD3573DA268">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-	
-	Read = function(cursor: Cursor.Cursor)
-		return Vector2.new(cursor:ReadF3(), cursor:ReadF3())
-	end,
-	
-	Write = function(cursor: Cursor.Cursor, value: Vector2)
-		cursor:Allocate(6)
-		cursor:WriteF3(value.X)
-		cursor:WriteF3(value.Y)
-	end,
-	
-}]]></ProtectedString>
-								<string name="ScriptGuid">{5F4C4D55-990C-4AF5-9288-8008BD73AC44}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">Vector2F24</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002340</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBXBA4EC44A3E6B4312B17ED9A118D51A33">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-	
-	Read = function(cursor: Cursor.Cursor)
-		return Vector2.new(cursor:ReadF4(), cursor:ReadF4())
-	end,
-	
-	Write = function(cursor: Cursor.Cursor, value: Vector2)
-		cursor:Allocate(8)
-		cursor:WriteF4(value.X)
-		cursor:WriteF4(value.Y)
-	end,
-	
-}]]></ProtectedString>
-								<string name="ScriptGuid">{835E477F-DFFA-4250-BBB4-E119795693C0}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">Vector2F32</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002341</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX81262A3241A74FBDB2E7F9577C6E37DA">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-	
-	Read = function(cursor: Cursor.Cursor)
-		return Vector2.new(cursor:ReadS2(), cursor:ReadS2())
-	end,
-	
-	Write = function(cursor: Cursor.Cursor, value: Vector2)
-		cursor:Allocate(4)
-		cursor:WriteS2(value.X + 0.5)
-		cursor:WriteS2(value.Y + 0.5)
-	end,
-	
-}]]></ProtectedString>
-								<string name="ScriptGuid">{DF867CBC-43C4-46C5-BB39-B8A8BF29E466}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">Vector2S16</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002342</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX3F81BC89758340908460FC77945DBF17">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-	
-	Read = function(cursor: Cursor.Cursor)
-		return Vector3.new(cursor:ReadF3(), cursor:ReadF3(), cursor:ReadF3())
-	end,
-	
-	Write = function(cursor: Cursor.Cursor, value: Vector3)
-		cursor:Allocate(9)
-		cursor:WriteF3(value.X)
-		cursor:WriteF3(value.Y)
-		cursor:WriteF3(value.Z)
-	end,
-	
-}]]></ProtectedString>
-								<string name="ScriptGuid">{385B9952-4ABB-4308-9E55-94A5B3F6D628}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">Vector3F24</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002343</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX566A92786CD3416B863A09DF26FF958F">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-	
-	Read = function(cursor: Cursor.Cursor)
-		return Vector3.new(cursor:ReadF4(), cursor:ReadF4(), cursor:ReadF4())
-	end,
-	
-	Write = function(cursor: Cursor.Cursor, value: Vector3)
-		cursor:Allocate(12)
-		cursor:WriteF4(value.X)
-		cursor:WriteF4(value.Y)
-		cursor:WriteF4(value.Z)
-	end,
-	
-}]]></ProtectedString>
-								<string name="ScriptGuid">{016FE829-3091-4340-8334-87A7D5D43B38}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">Vector3F32</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002344</UniqueId>
-							</Properties>
-						</Item>
-						<Item class="ModuleScript" referent="RBX4D12186EF5974DE1BEFC93C9799910D3">
-							<Properties>
-								<Content name="LinkedSource"><null></null></Content>
-								<ProtectedString name="Source"><![CDATA[--!strict
-
--- Requires
-local Cursor = require(script.Parent.Parent.Cursor)
-
-return {
-	
-	Read = function(cursor: Cursor.Cursor)
-		return Vector3.new(cursor:ReadS2(), cursor:ReadS2(), cursor:ReadS2())
-	end,
-	
-	Write = function(cursor: Cursor.Cursor, value: Vector3)
-		cursor:Allocate(6)
-		cursor:WriteS2(value.X + 0.5)
-		cursor:WriteS2(value.Y + 0.5)
-		cursor:WriteS2(value.Z + 0.5)
-	end,
-	
-}]]></ProtectedString>
-								<string name="ScriptGuid">{50954E9C-6E2A-4ECC-A2E4-320E2D5E400D}</string>
-								<BinaryString name="AttributesSerialize"></BinaryString>
-								<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-								<bool name="DefinesCapabilities">false</bool>
-								<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-								<string name="Name">Vector3S16</string>
-								<BinaryString name="SerializedOverrides"></BinaryString>
-								<int64 name="SourceAssetId">-1</int64>
-								<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-								<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200002345</UniqueId>
-							</Properties>
-						</Item>
-					</Item>
 				</Item>
+			</Item>
+			<Item class="Folder" referent="RBX63FD25A579494F6E89705B4DF82FFCC6">
+				<Properties>
+					<Content name="ExplorerIconContent">
+						<null></null>
+					</Content>
+					<Color3 name="IconTint">
+						<R>0</R>
+						<G>0</G>
+						<B>0</B>
+					</Color3>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Modules</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">1fae93bbb0b6701a0b310682000024b2</UniqueId>
+				</Properties>
+				<Item class="ModuleScript" referent="RBXC46BD1FB8D0245288EF66322487AB602">
+					<Properties>
+						<Content name="LinkedSource"><null></null></Content>
+						<ProtectedString name="Source"><![CDATA[---	Manages the cleaning of events and other things.
+-- Useful for encapsulating state and make deconstructors easy
+-- @classmod Maid
+-- @see Signal
+
+local Maid = {}
+Maid.ClassName = "Maid"
+
+--- Returns a new Maid object
+-- @constructor Maid.new()
+-- @treturn Maid
+function Maid.new()
+	return setmetatable({
+		_tasks = {}
+	}, Maid)
+end
+
+function Maid.isMaid(value)
+	return type(value) == "table" and value.ClassName == "Maid"
+end
+
+--- Returns Maid[key] if not part of Maid metatable
+-- @return Maid[key] value
+function Maid:__index(index)
+	if Maid[index] then
+		return Maid[index]
+	else
+		return self._tasks[index]
+	end
+end
+
+--- Add a task to clean up. Tasks given to a maid will be cleaned when
+--  maid[index] is set to a different value.
+-- @usage
+-- Maid[key] = (function)         Adds a task to perform
+-- Maid[key] = (event connection) Manages an event connection
+-- Maid[key] = (Maid)             Maids can act as an event connection, allowing a Maid to have other maids to clean up.
+-- Maid[key] = (Object)           Maids can cleanup objects with a `Destroy` method
+-- Maid[key] = nil                Removes a named task. If the task is an event, it is disconnected. If it is an object,
+--                                it is destroyed.
+function Maid:__newindex(index, newTask)
+	if Maid[index] ~= nil then
+		error(("'%s' is reserved"):format(tostring(index)), 2)
+	end
+
+	local tasks = self._tasks
+	local oldTask = tasks[index]
+
+	if oldTask == newTask then
+		return
+	end
+
+	tasks[index] = newTask
+
+	if oldTask then
+		if type(oldTask) == "function" then
+			oldTask()
+		elseif typeof(oldTask) == "RBXScriptConnection" then
+			oldTask:Disconnect()
+		elseif oldTask.Destroy then
+			oldTask:Destroy()
+		end
+	end
+end
+
+--- Same as indexing, but uses an incremented number as a key.
+-- @param task An item to clean
+-- @treturn number taskId
+function Maid:GiveTask(task)
+	if not task then
+		error("Task cannot be false or nil", 2)
+	end
+
+	local taskId = #self._tasks+1
+	self[taskId] = task
+
+	if type(task) == "table" and (not task.Destroy) then
+		warn("[Maid.GiveTask] - Gave table task without .Destroy\n\n" .. debug.traceback())
+	end
+
+	return taskId
+end
+
+function Maid:GivePromise(promise)
+	if not promise:IsPending() then
+		return promise
+	end
+
+	local newPromise = promise.resolved(promise)
+	local id = self:GiveTask(newPromise)
+
+	-- Ensure GC
+	newPromise:Finally(function()
+		self[id] = nil
+	end)
+
+	return newPromise
+end
+
+--- Cleans up all tasks.
+-- @alias Destroy
+function Maid:DoCleaning()
+	local tasks = self._tasks
+
+	-- Disconnect all events first as we know this is safe
+	for index, task in pairs(tasks) do
+		if typeof(task) == "RBXScriptConnection" then
+			tasks[index] = nil
+			task:Disconnect()
+		end
+	end
+
+	-- Clear out tasks table completely, even if clean up tasks add more tasks to the maid
+	local index, task = next(tasks)
+	while task ~= nil do
+		tasks[index] = nil
+		if type(task) == "function" then
+			task()
+		elseif typeof(task) == "RBXScriptConnection" then
+			task:Disconnect()
+		elseif task.Destroy then
+			task:Destroy()
+		end
+		index, task = next(tasks)
+	end
+end
+
+--- Alias for DoCleaning()
+-- @function Destroy
+Maid.Destroy = Maid.DoCleaning
+
+return Maid]]></ProtectedString>
+						<string name="ScriptGuid">{663BAF6F-CDB1-442A-97BE-1E479D92D432}</string>
+						<BinaryString name="AttributesSerialize"></BinaryString>
+						<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+						<bool name="DefinesCapabilities">false</bool>
+						<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+						<string name="Name">Maid</string>
+						<BinaryString name="SerializedOverrides"></BinaryString>
+						<int64 name="SourceAssetId">-1</int64>
+						<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+						<UniqueId name="UniqueId">1fae93bbb0b6701a0b310682000024bf</UniqueId>
+					</Properties>
+				</Item>
+			</Item>
+			<Item class="ModuleScript" referent="RBXBF3DCD58F52C4A5A9E088E4A2FD96D22">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[local CollectionService = game:GetService("CollectionService")
+
+-- fake constants
+local TIMEOUT = 8
+local DEBUG_PRINT = false
+local DEBUG_WARN = true
+local INJECT_FUNCTION = function(component_instance) end
+
+export type ComponentInstance = {
+	__Initialized: boolean,
+
+	Name: string,
+	Tag: string,
+
+	CreateDependencies: () -> {[string]: Instance}?,
+	Start: () -> (),
+	Destroy: () -> (),
+}
+
+export type ComponentClass = {
+	Name: string, -- The name of the component
+	Tag: string, -- The tag that collection service should bind to
+	Ancestor: Instance?,
+
+	new: (Instance) -> ComponentInstance, -- constructor
+	Start: (ComponentClass) -> (), -- ran after .new and :CreateDependencies
+	Destroy: (ComponentClass) -> (), -- ran when the entity loses the tag or is destroyed
+
+    __Instances: {[Instance]: ComponentInstance}?
+}
+
+local component_name_to_class_module: {[string]: ComponentClass} = {}
+
+local function wait_for_class(component_name: string)
+    local class = component_name_to_class_module[component_name:lower()]
+  
+    local start = tick()
+    while class == nil do
+        class = component_name_to_class_module[component_name:lower()]
+
+        if tick() - start > TIMEOUT then
+            error("POTENTIAL INFINITE TIMEOUT FOR COMPONENT "..component_name .. "! Did you pass the wrong component name?")
+        end 
+        task.wait()
+    end
+
+    return class
+end
+
+local function _get_component(instance: Instance, component_name: string)
+	if instance == nil then error("instance is nil") end
+    local class = component_name_to_class_module[component_name:lower()]
+	if class == nil then
+		if DEBUG_PRINT then print("waiting for class "..component_name) end
+		class = wait_for_class(component_name)
+		if DEBUG_PRINT then print("got "..component_name) end
+	end
+    assert(class, "No component class named "..component_name)
+	
+    local component_instance = class.__Instances[instance]
+    -- assert(component_instance, "No component instance for instance "..instance.Name.." on class "..component_name)
+	
+    return component_instance
+end
+
+local function has_component(instance: Instance, component_name: string)
+	if instance == nil then error("instance is nil") end
+    local class = component_name_to_class_module[component_name:lower()]
+	if class == nil then
+		return false
+	end
+	
+    local component_instance = class.__Instances[instance]
+	
+    return component_instance ~= nil
+end
+
+local function await_component(instance: Instance, component_name: string)
+	local component_instance = _get_component(instance, component_name)
+
+	if component_instance == nil then
+		local start = tick()
+		
+		while component_instance == nil do
+			component_instance = _get_component(instance, component_name)
+			if tick() > (start + TIMEOUT) then
+				if DEBUG_WARN then warn("POTENTIAL INFINITE TIMEOUT ON INSTANCE "..instance.Name.." FOR COMPONENT "..component_name) end
+				return nil
+			end
+			task.wait()
+		end
+
+		return component_instance
+	else
+		return component_instance
+	end
+end
+
+local function await_start(component_instance: ComponentInstance)
+	if component_instance.__Initialized == true then return component_instance end
+
+	local start = tick()
+	while component_instance.__Initialized ~= true do
+		if tick() - start > TIMEOUT then
+			if DEBUG_WARN then warn("POTENTIAL INFINITE WAIT IN COMPONENT "..component_instance.Name.." START METHOD") end
+		end
+		task.wait()
+	end
+
+	return component_instance
+end
+
+local function create(instance: Instance, component: ComponentClass)
+	local component_instance = component.new(instance) :: ComponentInstance -- .new is ran synchronously
+	if DEBUG_PRINT then print("Registering "..component.Name.." on "..instance.Name) end
+
+    if component.__Instances[instance] ~= nil then
+        return
+    end
+
+    component.__Instances[instance] = component_instance
+
+	INJECT_FUNCTION(component_instance)
+
+	if DEBUG_PRINT then print("starting "..component_instance.Name.." on "..instance.Name) end
+	task.spawn(function()
+		component_instance.__Initialized = false
+		component_instance:Start()
+		component_instance.__Initialized = true
+	end)
+end
+
+local function destroy(instance: Instance, component: ComponentClass) -- destruction method wrapper
+    local component_instance = _get_component(instance, component.Name)
+	if component_instance then
+		component_instance:Destroy()
+		component.__Instances[instance] = nil
+	end
+end
+
+local function create_component(component: ComponentClass)
+	assert(component.Tag ~= nil, "Missing Tag property")
+	assert(component.Name ~= nil, "Missing Name property on component with tag " .. component.Tag)
+	assert(component.new ~= nil, "Missing constructor on " .. component.Name)
+    assert(component.Destroy ~= nil, "Missing destructor function on " .. component.Name)
+	if component.Start == nil then
+		component.Start = function() end
+	end
+	if DEBUG_PRINT then print("called create_component with "..component.Name.." and tag "..component.Tag) end
+		
+	debug.setmemorycategory("create_component")
+	
+	local ancestor = component.Ancestor
+	if ancestor == nil then
+		ancestor = game
+	end
+		
+	component_name_to_class_module[component.Name:lower()] = component
+    component.__Instances = {}
+	
+	for _, thing in ipairs(CollectionService:GetTagged(component.Tag)) do
+		if DEBUG_PRINT then print("getTagged "..component.Tag, thing) end
+		if ancestor:IsAncestorOf(thing) then
+			create(thing, component)	
+		end
+	end
+	
+	-- wait a frame to avoid double firing
+	task.wait()
+	
+	CollectionService:GetInstanceAddedSignal(component.Tag):Connect(function(instance)
+		if DEBUG_PRINT then print("instance added "..component.Tag, instance) end
+		if ancestor:IsAncestorOf(instance) then
+			create(instance, component)
+		else
+			if DEBUG_WARN then warn(string.format("Instance %s is not under the passed ancestor %s by component %s", instance.Name, component.Ancestor.Name, component.Name)) end
+		end
+	end)
+	
+	CollectionService:GetInstanceRemovedSignal(component.Tag):Connect(function(instance)
+        destroy(instance, component)
+	end)
+	
+    debug.resetmemorycategory()
+end
+
+local function set_debug(print_: boolean, warn_: boolean)
+	DEBUG_PRINT = print_
+	DEBUG_WARN = warn_
+end
+
+local function set_timeout(timeout: number)
+	TIMEOUT = timeout
+end
+
+local function set_inject_function(inject_function: (ComponentInstance) -> ())
+	INJECT_FUNCTION = inject_function
+end
+
+return {
+    create_component = create_component,
+	await_component = await_component,
+	get_component = await_component,
+	debug = set_debug,
+	await_start = await_start,
+	set_timeout = set_timeout,
+	has_component = has_component,
+	set_inject_function = set_inject_function
+}
+]]></ProtectedString>
+					<string name="ScriptGuid">{5FF4E6F6-DDA9-4574-9DB2-CB357F1E514A}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">loader</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">1fae93bbb0b6701a0b310682000024b7</UniqueId>
+				</Properties>
 			</Item>
 		</Item>
 	</Item>
@@ -6130,7 +4729,104 @@ return {
 		</Properties>
 		<Item class="Script" referent="5">
 			<Properties>
-				<ProtectedString name="Source"><![CDATA[print("Hello world, from server!")
+				<ProtectedString name="Source"><![CDATA[--thx spellypoo <3
+
+--Shared
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+
+local Maid = require(ReplicatedStorage.Shared.Modules.Maid)
+local loader = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("loader"))
+
+require(ReplicatedStorage.Shared.Packets) -- preload lol
+--require(ReplicatedStorage.Shared.ProfileService)
+
+------------------------------------------------------------------------
+--Setup
+
+local function LoadComponent(Item)
+    if not Item:IsA("ModuleScript") then
+        return
+    end
+
+    if Item.Name:sub(1, 1) == "_" then
+        -- Skip scripts prefixed with this
+        return
+    end
+
+    require(Item)
+end
+
+local function Recurse(Root, Operator)
+    for _, Item in pairs(Root:GetChildren()) do
+        Operator(Item)
+        Recurse(Item, Operator)
+    end
+end
+
+game:GetService("CollectionService"):AddTag(game:GetService("Workspace"), "Workspace")
+
+local function inject(component_instance)
+    component_instance.Maid = Maid.new()
+	--[[component_instance.Courier = courier]]--
+end
+
+loader.set_inject_function(inject)
+
+Recurse(script:WaitForChild("Components"), LoadComponent)
+Recurse(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Components"), LoadComponent)
+
+
+function LoadModule(module: ModuleScript)
+    task.spawn(function()
+        if module:IsA("ModuleScript") then
+            local m = require(module)
+            if typeof(m) == "table" then
+                if m["Start"] ~= nil then
+                    m:Start()
+                end
+            end
+        end
+    end)
+end
+
+for _, module in pairs(script.Modules:GetChildren()) do
+    LoadModule(module)
+end
+
+script.Modules.ChildAdded:Connect(LoadModule) -- Technically this is unnecessary as server sided things never need to be waited on, but it doesn't hurt either.
+
+local function playerAdded(player : Player)
+    task.wait(.1) -- this is to avoid double collectionservice firing
+    if not CollectionService:HasTag(player, "Player") then
+        CollectionService:AddTag(player, "Player")
+    end
+
+    --[[if not CollectionService:HasTag(player, "Health") then
+        CollectionService:AddTag(player, "Health")
+    end]]--
+
+    local function characterAdded(character) 
+        CollectionService:AddTag(character, "Character")
+
+        player.CharacterAppearanceLoaded:Wait()
+    end
+
+    if player.Character then
+        characterAdded(player.Character)
+    end
+    
+    player.CharacterAdded:Connect(characterAdded)
+end
+
+for _,player in pairs(game.Players:GetPlayers()) do
+    task.spawn(playerAdded, player)
+end
+
+Players.PlayerAdded:Connect(playerAdded)
+game.ServerScriptService:AddTag("GameMaster")
 ]]></ProtectedString>
 				<bool name="Disabled">false</bool>
 				<Content name="LinkedSource"><null></null></Content>
@@ -6146,6 +4842,48 @@ return {
 				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 				<UniqueId name="UniqueId">1fae93bbb0b6701a0b31068200001415</UniqueId>
 			</Properties>
+			<Item class="Folder" referent="RBX10828281215A49E5B50165B5328A5885">
+				<Properties>
+					<Content name="ExplorerIconContent">
+						<null></null>
+					</Content>
+					<Color3 name="IconTint">
+						<R>0</R>
+						<G>0</G>
+						<B>0</B>
+					</Color3>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Components</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">1fae93bbb0b6701a0b310682000024b3</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="Folder" referent="RBX1BD5EA7B155A40B0A5B9E3EA01FC1E05">
+				<Properties>
+					<Content name="ExplorerIconContent">
+						<null></null>
+					</Content>
+					<Color3 name="IconTint">
+						<R>0</R>
+						<G>0</G>
+						<B>0</B>
+					</Color3>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Modules</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">1fae93bbb0b6701a0b310682000024b4</UniqueId>
+				</Properties>
+			</Item>
 		</Item>
 	</Item>
 	<Item class="ServerStorage" referent="RBX096B088049664068BF3E80CFF0556C8B">
