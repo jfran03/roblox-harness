@@ -19,11 +19,10 @@ The init scripts require every ModuleScript in these folders, including nested o
 
 ## Template
 
-Replace `Door` with the component's name, and give `Root` its real class. In the `-- Expects:` line, list every child, attribute and other Studio object the component relies on.
+Replace `Door` with the component's name, and give `Root` its real class. Inspect the tagged instances with the Studio MCP first, so the code matches the children and attributes they really have.
 
 ```luau
 --!strict
--- Expects: a BasePart tagged "Door"
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Maid = require(ReplicatedStorage.Shared.Modules.Maid)

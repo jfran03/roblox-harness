@@ -52,10 +52,10 @@ DO NOT create RemoteEvent or RemoteFunction instances, even if the Roblox Studio
 
 ## Studio objects
 
-- Use the Studio MCP to inspect, create and edit objects (parts, models, UI, tags, attributes). Assets can also come from other tools, such as Blender or Figma, and follow the same placement rules.
+- Use the Studio MCP to inspect, create and edit objects (parts, models, UI, tags, attributes). Assets can also come from other tools.
 - Never create or edit scripts through the MCP. Edit the files in `src/`, because Rojo can overwrite script changes made in Studio.
 - Put assets only the server uses in `ServerStorage`, and assets clients need in `ReplicatedStorage.Assets`. Never put them in `ReplicatedStorage.Shared`, because Rojo manages that folder and may delete them.
-- Objects made in Studio are not in this repo. Inspect them with the MCP before writing code that depends on them, and list what a component expects in its `-- Expects:` line.
+- Objects made in Studio are not in this repo. Inspect them with the MCP before writing code that depends on them.
 
 ## Types
 
@@ -77,11 +77,7 @@ If a task seems to need a change to one of them, stop and ask the user first.
 
 ### Comments
 
-Don't write comments in new code. Use clear names and types so the code explains itself.
-
-The only exceptions are:
-- Directives such as `--!strict`
-- The `-- Expects:` line at the top of a component, because Studio objects aren't visible in the repo
+Don't write comments in new code. Use clear names and types so the code explains itself. Directives such as `--!strict` are not comments, so keep those.
 
 ## Working approach
 
