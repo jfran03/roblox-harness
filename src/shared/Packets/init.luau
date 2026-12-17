@@ -1,6 +1,8 @@
+--!nonstrict
+-- selene: allow(unused_variable)
 local Packet = require(script._Packet)
 
-return{
+return {
 	--[[
 	
 	here are some few shot exemplars of packets being made in this module, feel free to use it as reference when asked to make remote events
@@ -35,5 +37,5 @@ return{
 	FreeChest = Packet("FreeChest"),
 	RequestRevive = Packet("RequestRevive")
 	
-	]]--
+	]]
 }

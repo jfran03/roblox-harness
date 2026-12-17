@@ -1,7 +1,15 @@
+--!nonstrict
 ---	Manages the cleaning of events and other things.
 -- Useful for encapsulating state and make deconstructors easy
 -- @classmod Maid
 -- @see Signal
+
+export type Maid = {
+	GiveTask: (self: Maid, task: any) -> number,
+	GivePromise: (self: Maid, promise: any) -> any,
+	DoCleaning: (self: Maid) -> (),
+	Destroy: (self: Maid) -> (),
+}
 
 local Maid = {}
 Maid.ClassName = "Maid"
@@ -9,10 +17,10 @@ Maid.ClassName = "Maid"
 --- Returns a new Maid object
 -- @constructor Maid.new()
 -- @treturn Maid
-function Maid.new()
-	return setmetatable({
-		_tasks = {}
-	}, Maid)
+function Maid.new(): Maid
+	return (setmetatable({
+		_tasks = {},
+	}, Maid) :: any) :: Maid
 end
 
 function Maid.isMaid(value)
@@ -71,10 +79,10 @@ function Maid:GiveTask(task)
 		error("Task cannot be false or nil", 2)
 	end
 
-	local taskId = #self._tasks+1
+	local taskId = #self._tasks + 1
 	self[taskId] = task
 
-	if type(task) == "table" and (not task.Destroy) then
+	if type(task) == "table" and not task.Destroy then
 		warn("[Maid.GiveTask] - Gave table task without .Destroy\n\n" .. debug.traceback())
 	end
 

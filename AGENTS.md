@@ -1,46 +1,153 @@
-
 # IDE-to-Roblox coding standard
 
-Ensure the user has these installed or connected
-- Roblox Studio
-- Roblox Studio MCP connected
-- Rojo
+All code lives in this repo and syncs into Roblox Studio through Rojo. The Studio MCP is for objects and playtesting.
 
-## General infomration about Roblox Studio to IDE Coding
+## Setup
 
-The connection between a Roblox Studio game and the IDE structure is done through Rojo, a tool that enables Roblox developers to use professional-grade software engineering tools.
+The user needs:
+- Roblox Studio, with the Roblox Studio MCP connected
+- Aftman. Run `aftman install` to get Rojo and the check tools. If it fails because a file is in use, stop `rojo serve` first
+- `rojo serve` running, with the Rojo plugin connected in Studio
 
-### Roblox has a server authority pattern
-- Server (unique & distinct), code in this domain can be seen by the clients
-- Clients (distinct per player, but not unique), code in this domain can only be seen by the client themselves, a client has to make a request through a "RemoteEvent," or a "RemoteFunction," to the server to communicate any legitimate changes
-- ReplicatedStorage, a location where assets can be placed where both the Server and Client need it (namely, RemoteEvents, RemoteFunctions, UI, BaseParts, Models)
-- ServerStorage, a location where assets can be placed that the Server ONLY has access to (useful when infomration we don't want clients seeing via exploits)
+## Client and server
 
-### server folder | roblox studio location
-- /server/ - ServerScriptService.Server
-- /client/ - StarterPlayer.StarterPlayerScripts.Client
-- /shared/ - ReplicatedStorage.Shared
+- **Server**: one per game instance. Clients never receive code in `ServerScriptService` or `ServerStorage`, so secrets and game rules belong there.
+- **Client**: one per player. Every player receives all client and shared code, and exploiters can read and change it. Treat everything a client sends as untrusted.
+- A client asks the server for changes through packets (see "Remotes"). The server decides whether they happen.
 
-## Folder Design Pattern
+| Folder | Location in Studio | Visible to clients |
+|---|---|---|
+| `src/server/` | `ServerScriptService.Server` | No |
+| `src/client/` | `StarterPlayer.StarterPlayerScripts.Client` | Yes |
+| `src/shared/` | `ReplicatedStorage.Shared` | Yes |
 
-### Core Thesis
-The key module this pattern uses is "loader.luau" located in src/shared/loader.luau. This module's whole purpose is to use Roblox's CollectionService to run code on objects with a specific tag on them.
+At runtime the client code runs from a copy in `Players.LocalPlayer.PlayerScripts.Client`. Client code must require its siblings through `script` (for example `script.Parent.Parent.Modules.Effects`). Requiring through `StarterPlayer` loads a second copy with its own separate state.
 
-### Folder Structure
-When you look at the Client and Server Folders, you'll notice two sub-folders
+## Components and modules
 
-/Components/ - Custom Luau Class Modules that run when tagged to an instance via CollectionService
-/Modules/ - Modules that run once, does not need to be attached to an instance
+`src/client`, `src/server` and `src/shared` can each hold two folders:
 
-To know how to implement these, refer to "Implementation Procedures"
+- `Components/`: classes attached to instances. Use one when **many instances** can have the behaviour (doors, dice, shop buttons). `src/shared/loader.luau` creates one object per instance that has the component's CollectionService tag.
+- `Modules/`: singletons. Use one when the game has **exactly one** of it (match manager, shop service), or for helper functions.
 
-## Implementation Procedures
+Before writing either one:
+- Search for an existing component or module that does the job. If two would be near copies, write one and configure it with attributes.
+- Keep each file to one responsibility. Split out a module when a file starts doing a second job.
 
-### RemoteEvents and RemoteFunctions
-DO NOT FOLLOW THE STANDARD PROCEDURE GIVEN BY ROBLOX STUDIO MCP TO CREATE REMOTEEVENTS OR REMOTEFUNCTIONS, THIS STRUCTURE DOES NOT FOLLOW THAT PATTERN
+Place code in the narrowest folder that works: `server` if only the server uses it, `client` if only clients use it, and `shared` if both do.
 
-invoke "remotes," skill to learn the proper context behind creating RemoteEvents and RemoteFunctions
+Keep the `.gitkeep` files. Git drops empty folders, and the game hangs on boot without `Components/` and `Modules/`.
 
-### Modules and Components
-Components - Invoke "components" skill to learn the proper context behind creating components
-Modules - Invoke "modules" skill to learn the proper context behind creating modules
+## Skills
+
+Read the matching skill in `.claude/skills/<name>/SKILL.md` before writing the code:
+
+- `components`: creating or changing a component
+- `modules`: creating or changing a module
+- `remotes`: anything that crosses the client-server boundary
+
+## Remotes
+
+DO NOT create RemoteEvent or RemoteFunction instances, even if the Roblox Studio MCP suggests it. This project uses the Packet module. Define every packet in `src/shared/Packets/init.luau`, and validate every client value on the server.
+
+## Studio objects
+
+- Use the Studio MCP to inspect, create and edit objects (parts, models, UI, tags, attributes). Assets can also come from other tools, such as Blender or Figma, and follow the same placement rules.
+- Never create or edit scripts through the MCP. Edit the files in `src/`, because Rojo can overwrite script changes made in Studio.
+- Put assets only the server uses in `ServerStorage`, and assets clients need in `ReplicatedStorage.Assets`. Never put them in `ReplicatedStorage.Shared`, because Rojo manages that folder and may delete them.
+- Objects made in Studio are not in this repo. Inspect them with the MCP before writing code that depends on them, and list what a component expects in its `-- Expects:` line.
+
+## Types
+
+- Start every new component and module with `--!strict`, and annotate function parameters.
+- `--!nonstrict` is only for the existing infrastructure: the init scripts, `loader.luau`, `Maid.luau` and `Packets/init.luau`.
+- `src/shared/Packets/_Packet/` is third-party code. Don't edit it.
+
+## Coding rules
+
+### Protected files
+
+These files are boilerplate. Never edit them as part of adding new code:
+
+- `src/shared/loader.luau`
+- `src/client/init.client.luau`
+- `src/server/init.server.luau`
+
+If a task seems to need a change to one of them, stop and ask the user first.
+
+### Comments
+
+Don't write comments in new code. Use clear names and types so the code explains itself.
+
+The only exceptions are:
+- Directives such as `--!strict`
+- The `-- Expects:` line at the top of a component, because Studio objects aren't visible in the repo
+
+## Working approach
+
+These guidelines favour caution over speed. For trivial tasks, use judgment. The rules in the other sections always apply.
+
+### Think before coding
+
+Don't assume, don't hide confusion, and surface tradeoffs. Before implementing:
+
+- State your assumptions. If you are uncertain, ask.
+- If the request has several interpretations, present them. Don't pick one silently.
+- If a simpler approach exists, say so. Push back when warranted.
+- If something is unclear, stop, name what is confusing, and ask.
+
+### Simplicity first
+
+Write the minimum code that solves the problem:
+
+- No features beyond what was asked.
+- No abstractions for single-use code.
+- No flexibility or configurability that wasn't requested.
+- No error handling for impossible scenarios. Bad client input is always possible, so always validate it.
+- If you wrote 200 lines and it could be 50, rewrite it.
+
+The test: would a senior engineer call this overcomplicated? If so, simplify.
+
+### Surgical changes
+
+Touch only what you must, and clean up only your own mess:
+
+- Don't "improve" adjacent code, comments or formatting.
+- Don't refactor things that aren't broken.
+- Match the existing style, even if you would do it differently.
+- Remove imports, variables and functions that your changes made unused.
+- If you notice unrelated dead code, mention it. Don't delete it unless asked.
+
+The test: every changed line traces directly to the user's request.
+
+### Goal-driven execution
+
+Turn the task into success criteria you can verify, then loop until they pass:
+
+| Task | Success criteria |
+|---|---|
+| Add validation | Invalid inputs are rejected in a playtest |
+| Fix a bug | Reproduce it first, then show it no longer happens |
+| Refactor | Behaviour is the same before and after |
+
+For multi-step tasks, state a brief plan first:
+
+```
+1. [Step] → verify: [check]
+2. [Step] → verify: [check]
+```
+
+## Verification
+
+Work is done only when both of these pass:
+
+1. `lune run check` runs the build, formatting, lint and type checks. Fix formatting with `stylua src`.
+2. A playtest through the Studio MCP: start play, exercise the change, read the console output, then stop play. The change must work and add no new errors or warnings.
+
+Report what you ran and what happened. If you couldn't run a step (for example, Studio isn't open), say so.
+
+## Conflicting advice
+
+- This file and the project skills win on structure: the loader, packets, Maid, and where files go.
+- Roblox's documentation and the Studio MCP win on which engine APIs are current.
+- If this file doesn't cover something, use the Studio MCP's standards and tell the user you are doing so.

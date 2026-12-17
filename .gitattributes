@@ -1,0 +1,2 @@
+# StyLua checks for LF, so keep LF on Windows checkouts too
+*.luau text eol=lf
