@@ -27,8 +27,10 @@ At runtime the client code runs from a copy in `Players.LocalPlayer.PlayerScript
 
 `src/client`, `src/server` and `src/shared` can each hold two folders:
 
-- `Components/`: classes attached to instances. Use one when **many instances** can have the behaviour (doors, dice, shop buttons). `src/shared/loader.luau` creates one object per instance that has the component's CollectionService tag.
+- `Components/`: classes attached to instances. Use one when the behaviour **belongs to an instance** (doors, dice, shop buttons, a HUD frame). `src/shared/loader.luau` creates one object per instance that has the component's CollectionService tag.
 - `Modules/`: singletons. Use one when the game has **exactly one** of it (match manager, shop service), or for helper functions.
+
+If the code runs on a specific instance, write a component, even when only one of that instance exists at a time (a HUD frame, a character). Tag the instance the code acts on. A module that waits for an instance to appear and then binds to it (`ChildAdded`, `CharacterAdded`, `WaitForChild` on a named object, a generation counter to discard stale binds) is a component written the long way: the loader already handles the instance appearing, being replaced and being destroyed.
 
 Before writing either one:
 - Search for an existing component or module that does the job. If two would be near copies, write one and configure it with attributes.
@@ -40,11 +42,12 @@ Keep the `.gitkeep` files. Git drops empty folders, and the game hangs on boot w
 
 ## Skills
 
-Read the matching skill in `.claude/skills/<name>/SKILL.md` before writing the code:
+Read the matching skill in `.claude/skills/<name>/SKILL.md` before you start:
 
 - `components`: creating or changing a component
 - `modules`: creating or changing a module
 - `remotes`: anything that crosses the client-server boundary
+- `placeshortcuts`: the open place is published (`list_roblox_studios` shows `persistedToCloud`). Offers shortcuts that open its places in Studio
 
 ## Remotes
 

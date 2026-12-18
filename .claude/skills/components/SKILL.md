@@ -1,11 +1,13 @@
 ---
 name: components
-description: "Use when creating or changing a component: behaviour attached to tagged Roblox instances through CollectionService, where many instances can share the same class."
+description: "Use when creating or changing a component: behaviour attached to tagged Roblox instances through CollectionService. Use it for any code that runs on a specific instance, including UI and characters, even when only one exists at a time."
 ---
 
 # Components
 
-A component is a class. `src/shared/loader.luau` creates one object for each instance that has the component's tag. If the game only ever has one of something, use a module instead.
+A component is a class. `src/shared/loader.luau` creates one object for each instance that has the component's tag.
+
+Use a component whenever the code runs on a specific instance, even if only one exists at a time. A UI element in `StarterGui` with `ResetOnSpawn` is cloned again on every respawn, so tag it (for example `StarterGui.MainHUD.Top`) and set `Ancestor` to the player's `PlayerGui`. The loader then creates a fresh object for each copy and destroys the old one. Use a module only for systems that aren't tied to an instance.
 
 ## Where it goes
 

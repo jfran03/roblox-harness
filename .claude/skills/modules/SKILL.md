@@ -5,7 +5,14 @@ description: "Use when creating or changing a module: a singleton system such as
 
 # Modules
 
-A module is a singleton: one per server, or one per client. If many instances need the behaviour, use a component instead.
+A module is a singleton: one per server, or one per client. If the behaviour belongs to an instance, use a component instead, even when only one such instance exists at a time.
+
+Stop and write a component if the module would:
+- wait for an instance to appear (`ChildAdded`, `WaitForChild` on a named object, `CharacterAdded`) and then run code on it
+- rebind when that instance is replaced, or keep a generation counter to discard stale binds
+- find its instance by a hardcoded path such as `PlayerGui.MainHUD.Top`
+
+Tag that instance instead. The loader handles it appearing, being replaced and being destroyed.
 
 ## Where it goes
 
