@@ -145,6 +145,16 @@ Work is done only when both of these pass:
 
 Report what you ran and what happened. If you couldn't run a step (for example, Studio isn't open), say so.
 
+## Publishing
+
+A merge to `main` runs `.github/workflows/publish.yml`. It builds the scripts with Rojo, downloads the latest **saved** version of `startPlaceId`, swaps in only the instances mapped by `default.project.json` (`lune run swap`), and publishes through Open Cloud. The run summary shows the new revision.
+
+- **Save before you merge.** CI starts from the latest saved version, so world edits made in Studio must be saved (`save_place`) first or they are lost.
+- **Approval.** The publish job uses the `production` GitHub environment. Create it in the repo settings with a required reviewer; the job waits for that approval.
+- **Secret.** Add the `ROBLOX_OPEN_CLOUD_API_KEY` repo secret. Fill in `roblox.json` (`universeId`, `startPlaceId`, `ownerType`, `ownerId`); the workflow fails while any ID is 0.
+- **Fallback.** If the workflow can't download the place, save in Studio and use File -> Publish to Roblox.
+- Rojo output is never published on its own.
+
 ## Conflicting advice
 
 - This file and the project skills win on structure: the loader, packets, Maid, and where files go.

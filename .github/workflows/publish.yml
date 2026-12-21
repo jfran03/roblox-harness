@@ -1,0 +1,141 @@
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ok-nick/setup-aftman@v0.4.2
+
+      - name: Read roblox.json
+        run: |
+          set -eu
+          universe_id=$(jq -r '.universeId' roblox.json)
+          place_id=$(jq -r '.startPlaceId' roblox.json)
+          for value in "$universe_id" "$place_id"; do
+            if [ "$value" = "null" ] || [ "$value" = "0" ]; then
+              echo "::error::roblox.json still has a 0 or missing ID. Fill in universeId, startPlaceId and ownerId."
+              exit 1
+            fi
+          done
+          if [ "$(jq -r '.ownerId' roblox.json)" = "0" ]; then
+            echo "::error::roblox.json still has ownerId 0. Fill in universeId, startPlaceId and ownerId."
+            exit 1
+          fi
+          if [ -z "$ROBLOX_OPEN_CLOUD_API_KEY" ]; then
+            echo "::error::The ROBLOX_OPEN_CLOUD_API_KEY repo secret is not set."
+            exit 1
+          fi
+          echo "UNIVERSE_ID=$universe_id" >> "$GITHUB_ENV"
+          echo "PLACE_ID=$place_id" >> "$GITHUB_ENV"
+
+      - name: Build scripts with Rojo
+        run: rojo build -o built.rbxl
+
+      - name: Download the latest saved place
+        # Task 10 verifies that this call returns the latest SAVED version of the place.
+        run: |
+          set -eu
+          umask 077
+          printf 'x-api-key: %s\n' "$ROBLOX_OPEN_CLOUD_API_KEY" > "$RUNNER_TEMP/headers.txt"
+          fallback="Could not download the place. Save in Studio and use File -> Publish to Roblox."
+
+          status=$(curl -sS -o delivery.json -w '%{http_code}' -H "@$RUNNER_TEMP/headers.txt" \
+            "https://apis.roblox.com/asset-delivery-api/v1/assetId/$PLACE_ID") || {
+            echo "::error::$fallback"
+            exit 1
+          }
+          if [ "$status" != "200" ]; then
+            echo "Asset delivery returned HTTP $status:"
+            cat delivery.json
+            echo "::error::$fallback"
+            exit 1
+          fi
+
+          location=$(jq -r '.location // empty' delivery.json)
+          if [ -z "$location" ]; then
+            echo "::error::Asset delivery returned no location. $fallback"
+            exit 1
+          fi
+          curl -fsS -o live.rbxl "$location" || {
+            echo "::error::$fallback"
+            exit 1
+          }
+
+      - name: Swap the built scripts into the saved place
+        run: lune run swap live.rbxl built.rbxl default.project.json out.rbxl
+
+      - name: Publish
+        run: |
+          set -eu
+          umask 077
+          printf 'x-api-key: %s\n' "$ROBLOX_OPEN_CLOUD_API_KEY" > "$RUNNER_TEMP/headers.txt"
+          base="https://apis.roblox.com"
+
+          status=$(curl -sS -o publish.json -w '%{http_code}' -X PATCH \
+            -H "@$RUNNER_TEMP/headers.txt" \
+            --form-string "request={\"assetId\":$PLACE_ID,\"assetType\":\"Place\",\"published\":true}" \
+            -F "fileContent=@out.rbxl;type=application/octet-stream" \
+            "$base/assets/v1/assets/$PLACE_ID")
+          if [ "$status" != "200" ]; then
+            echo "Publish returned HTTP $status:"
+            cat publish.json
+            echo "::error::Publish failed."
+            exit 1
+          fi
+
+          operation=$(jq -r '.path // empty' publish.json)
+          if [ -z "$operation" ]; then
+            echo "Publish response:"
+            cat publish.json
+            echo "::error::Publish response had no operation path."
+            exit 1
+          fi
+
+          for attempt in $(seq 1 30); do
+            status=$(curl -sS -o operation.json -w '%{http_code}' \
+              -H "@$RUNNER_TEMP/headers.txt" "$base/assets/v1/$operation")
+            if [ "$status" != "200" ]; then
+              echo "Operation poll returned HTTP $status:"
+              cat operation.json
+              echo "::error::Could not read the publish operation."
+              exit 1
+            fi
+            if [ "$(jq -r '.done // false' operation.json)" = "true" ]; then
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "$(jq -r '.done // false' operation.json)" != "true" ]; then
+            echo "::error::Publish operation did not finish in time."
+            exit 1
+          fi
+          if [ "$(jq -r '.error // empty' operation.json)" != "" ]; then
+            cat operation.json
+            echo "::error::Publish operation failed."
+            exit 1
+          fi
+
+          revision=$(jq -r '.response.revisionId // "unknown"' operation.json)
+          {
+            echo "### Published"
+            echo ""
+            echo "Place $PLACE_ID in universe $UNIVERSE_ID is now at revision $revision."
+          } >> "$GITHUB_STEP_SUMMARY"
