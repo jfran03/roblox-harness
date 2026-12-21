@@ -12,3 +12,6 @@ globalTypes.d.luau
 
 # todo
 todo.txt
+
+# Local secrets
+/.env

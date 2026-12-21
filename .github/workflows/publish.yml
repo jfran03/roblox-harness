@@ -1,0 +1,205 @@
+name: Publish
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'graphics/**'
+  workflow_dispatch:
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Runs without an environment so it never creates one. Skips (green) unless everything is set up.
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # GET /repos/{owner}/{repo}/environments/{name} needs "Actions" repository permission (read)
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+      universe_id: ${{ steps.check.outputs.universe_id }}
+      place_id: ${{ steps.check.outputs.place_id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check roblox.json and secret
+        id: check
+        env:
+          ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -u
+          skip() {
+            echo "::notice::Publish skipped: $1"
+            echo "### Publish skipped" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "$1" >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+
+          universe_id=$(jq -r '.universeId' roblox.json)
+          place_id=$(jq -r '.startPlaceId' roblox.json)
+          owner_id=$(jq -r '.ownerId' roblox.json)
+          owner_type=$(jq -r '.ownerType' roblox.json)
+          for value in "$universe_id" "$place_id" "$owner_id"; do
+            case "$value" in
+              ''|*[!0-9]*|0*)
+                skip "roblox.json needs positive numeric universeId, startPlaceId and ownerId. Fill them in and push."
+                ;;
+            esac
+          done
+          if [ "$owner_type" != "Group" ] && [ "$owner_type" != "User" ]; then
+            skip "roblox.json ownerType must be Group or User."
+          fi
+
+          if [ -z "$ROBLOX_OPEN_CLOUD_API_KEY" ]; then
+            skip "The ROBLOX_OPEN_CLOUD_API_KEY repo secret is not set. Create the game's CI key (see .env.example) and run: gh secret set ROBLOX_OPEN_CLOUD_API_KEY --repo $GITHUB_REPOSITORY"
+          fi
+
+          status=$(curl -sS --max-time 30 -o "$RUNNER_TEMP/environment.json" -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/environments/production") || status="curl-error"
+          if [ "$status" = "404" ]; then
+            skip "The production environment does not exist. Create it in Settings > Environments with a required reviewer."
+          fi
+          if [ "$status" != "200" ]; then
+            skip "Could not read the production environment (HTTP $status). Publishing stays off until it can be checked."
+          fi
+          reviewers=$(jq '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]?] | length' "$RUNNER_TEMP/environment.json")
+          if [ "${reviewers:-0}" -lt 1 ]; then
+            skip "The production environment has no required reviewer. Add one in Settings > Environments > production."
+          fi
+
+          {
+            echo "ready=true"
+            echo "universe_id=$universe_id"
+            echo "place_id=$place_id"
+          } >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: preflight
+    if: needs.preflight.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    env:
+      UNIVERSE_ID: ${{ needs.preflight.outputs.universe_id }}
+      PLACE_ID: ${{ needs.preflight.outputs.place_id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ok-nick/setup-aftman@v0.4.2
+
+      - name: Build scripts with Rojo
+        run: rojo build -o built.rbxl
+
+      - name: Download the latest saved place
+        env:
+          ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}
+        # Verified 2026-12-21: returns the latest saved version. Needs scope legacy-asset:manage.
+        run: |
+          set -eu
+          umask 077
+          printf 'x-api-key: %s\n' "$ROBLOX_OPEN_CLOUD_API_KEY" > "$RUNNER_TEMP/headers.txt"
+          fallback="Could not download the place. Save in Studio and use File -> Publish to Roblox."
+
+          status=$(curl -sS --max-time 120 -o delivery.json -w '%{http_code}' -H "@$RUNNER_TEMP/headers.txt" \
+            "https://apis.roblox.com/asset-delivery-api/v1/assetId/$PLACE_ID") || {
+            echo "::error::$fallback"
+            exit 1
+          }
+          if [ "$status" = "403" ]; then
+            echo "::error::The key lacks legacy-asset:manage. $fallback"
+            exit 1
+          fi
+          if [ "$status" != "200" ]; then
+            echo "Asset delivery returned HTTP $status:"
+            cat delivery.json
+            echo "::error::$fallback"
+            exit 1
+          fi
+
+          location=$(jq -r '.location // empty' delivery.json)
+          if [ -z "$location" ]; then
+            echo "::error::Asset delivery returned no location. $fallback"
+            exit 1
+          fi
+          curl -fsS --compressed --max-time 120 -o live.rbxl "$location" || {
+            echo "::error::$fallback"
+            exit 1
+          }
+
+      - name: Swap the built scripts into the saved place
+        run: lune run swap live.rbxl built.rbxl default.project.json out.rbxl
+
+      - name: Publish
+        env:
+          ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}
+        run: |
+          set -eu
+          umask 077
+          printf 'x-api-key: %s\n' "$ROBLOX_OPEN_CLOUD_API_KEY" > "$RUNNER_TEMP/headers.txt"
+          base="https://apis.roblox.com"
+
+          status=$(curl -sS --max-time 120 -o publish.json -w '%{http_code}' -X PATCH \
+            -H "@$RUNNER_TEMP/headers.txt" \
+            --form-string "request={\"assetId\":$PLACE_ID,\"assetType\":\"Place\",\"published\":true}" \
+            -F "fileContent=@out.rbxl;type=application/octet-stream" \
+            "$base/assets/v1/assets/$PLACE_ID")
+          if [ "$status" != "200" ]; then
+            echo "Publish returned HTTP $status:"
+            cat publish.json
+            echo "::error::Publish failed."
+            exit 1
+          fi
+
+          operation=$(jq -r '.path // empty' publish.json)
+          if [ -z "$operation" ]; then
+            echo "Publish response:"
+            cat publish.json
+            echo "::error::Publish response had no operation path."
+            exit 1
+          fi
+
+          for attempt in $(seq 1 30); do
+            status=$(curl -sS --max-time 30 -o operation.json -w '%{http_code}' \
+              -H "@$RUNNER_TEMP/headers.txt" "$base/assets/v1/$operation")
+            if [ "$status" != "200" ]; then
+              echo "Operation poll returned HTTP $status:"
+              cat operation.json
+              echo "::error::Could not read the publish operation."
+              exit 1
+            fi
+            if [ "$(jq -r '.done // false' operation.json)" = "true" ]; then
+              break
+            fi
+            if [ "$attempt" -lt 30 ]; then
+              sleep 2
+            fi
+          done
+
+          if [ "$(jq -r '.done // false' operation.json)" != "true" ]; then
+            echo "::error::Publish operation did not finish in time."
+            exit 1
+          fi
+          if [ "$(jq -r '.error // empty' operation.json)" != "" ]; then
+            cat operation.json
+            echo "::error::Publish operation failed."
+            exit 1
+          fi
+
+          revision=$(jq -r '.response.revisionId // "unknown"' operation.json)
+          {
+            echo "### Published"
+            echo ""
+            echo "Place $PLACE_ID in universe $UNIVERSE_ID is now at revision $revision."
+          } >> "$GITHUB_STEP_SUMMARY"
