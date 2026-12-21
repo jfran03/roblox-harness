@@ -58,7 +58,7 @@ jobs:
       - name: Download the latest saved place
         env:
           ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}
-        # Unverified: this call may return the last published version, not the latest SAVED one.
+        # Verified 2026-12-21: returns the latest saved version. Needs scope legacy-asset:manage.
         run: |
           set -eu
           umask 077
@@ -70,6 +70,10 @@ jobs:
             echo "::error::$fallback"
             exit 1
           }
+          if [ "$status" = "403" ]; then
+            echo "::error::The key lacks legacy-asset:manage. $fallback"
+            exit 1
+          fi
           if [ "$status" != "200" ]; then
             echo "Asset delivery returned HTTP $status:"
             cat delivery.json
@@ -82,7 +86,7 @@ jobs:
             echo "::error::Asset delivery returned no location. $fallback"
             exit 1
           fi
-          curl -fsS --max-time 120 -o live.rbxl "$location" || {
+          curl -fsS --compressed --max-time 120 -o live.rbxl "$location" || {
             echo "::error::$fallback"
             exit 1
           }
