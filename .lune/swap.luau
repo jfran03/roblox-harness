@@ -42,6 +42,9 @@ local project = serde.decode("json", fs.readFile(projectFile))
 
 local mapped = {}
 collectMappedPaths(project.tree, {}, mapped)
+if #mapped == 0 then
+	error("No $path mappings found in " .. projectFile)
+end
 
 for _, path in mapped do
 	local builtNode = built

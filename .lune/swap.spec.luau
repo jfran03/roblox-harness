@@ -42,7 +42,7 @@ local function find(root: any, path: string): any?
 	return current
 end
 
-local function runSwap(live: any, built: any, project: { [string]: any }): any
+local function execSwap(live: any, built: any, project: { [string]: any }): any
 	local livePath, builtPath, projectPath, outPath =
 		workDir .. "/live.rbxl", workDir .. "/built.rbxl", workDir .. "/project.json", workDir .. "/out.rbxl"
 	fs.writeFile(livePath, roblox.serializePlace(live))
@@ -52,7 +52,11 @@ local function runSwap(live: any, built: any, project: { [string]: any }): any
 	if fs.isFile(outPath) then
 		fs.removeFile(outPath)
 	end
-	local result = process.exec("lune", { "run", "swap", livePath, builtPath, projectPath, outPath })
+	return process.exec("lune", { "run", "swap", livePath, builtPath, projectPath, outPath }), outPath
+end
+
+local function runSwap(live: any, built: any, project: { [string]: any }): any
+	local result, outPath = execSwap(live, built, project)
 	assert(result.ok, "swap failed: " .. result.stderr .. result.stdout)
 	return roblox.deserializePlace(fs.readFile(outPath))
 end
@@ -154,6 +158,33 @@ test("unmapped services untouched", function()
 	assert(find(out, "Lighting/BuiltSky") == nil, "Built Lighting leaked in")
 	assert(find(out, "ServerStorage/Assets") ~= nil, "ServerStorage changed")
 	assert(find(out, "SoundService/BuiltSound") == nil, "Unmapped built content leaked in")
+end)
+
+test("zero mappings is an error", function()
+	local project = { name = "game", tree = { ["$className"] = "DataModel", Workspace = { ["$properties"] = {} } } }
+	local live, built = newPlace(), newPlace()
+	add(service(live, "Workspace"), "Part", "World")
+	local result, outPath = execSwap(live, built, project)
+	assert(not result.ok, "swap should have failed")
+	assert(string.find(result.stderr .. result.stdout, "No $path mappings found in", 1, true), "wrong message")
+	assert(not fs.isFile(outPath), "output should not be written")
+end)
+
+test("service-level mapping", function()
+	local project = {
+		name = "game",
+		tree = { ["$className"] = "DataModel", ServerScriptService = { ["$path"] = "src/server" } },
+	}
+	local live, built = newPlace(), newPlace()
+	script(service(live, "ServerScriptService"), "Old", "old")
+	add(service(live, "Workspace"), "Part", "World")
+	script(service(built, "ServerScriptService"), "New", "new")
+
+	local out = runSwap(live, built, project)
+
+	assert(find(out, "ServerScriptService/New") ~= nil, "Service content was not swapped in")
+	assert(find(out, "ServerScriptService/Old") == nil, "Old service content remained")
+	assert(find(out, "Workspace/World") ~= nil, "Workspace part did not survive")
 end)
 
 fs.removeDir(workDir)

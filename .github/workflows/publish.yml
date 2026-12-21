@@ -3,6 +3,8 @@ name: Publish
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'graphics/**'
   workflow_dispatch:
 
 concurrency:
@@ -16,26 +18,31 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     environment: production
-    env:
-      ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
       - uses: ok-nick/setup-aftman@v0.4.2
 
       - name: Read roblox.json
+        env:
+          ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}
         run: |
           set -eu
           universe_id=$(jq -r '.universeId' roblox.json)
           place_id=$(jq -r '.startPlaceId' roblox.json)
-          for value in "$universe_id" "$place_id"; do
-            if [ "$value" = "null" ] || [ "$value" = "0" ]; then
-              echo "::error::roblox.json still has a 0 or missing ID. Fill in universeId, startPlaceId and ownerId."
-              exit 1
-            fi
+          owner_id=$(jq -r '.ownerId' roblox.json)
+          owner_type=$(jq -r '.ownerType' roblox.json)
+          for value in "$universe_id" "$place_id" "$owner_id"; do
+            case "$value" in
+              ''|*[!0-9]*|0*)
+                echo "::error::roblox.json needs positive numeric universeId, startPlaceId and ownerId."
+                exit 1
+                ;;
+            esac
           done
-          if [ "$(jq -r '.ownerId' roblox.json)" = "0" ]; then
-            echo "::error::roblox.json still has ownerId 0. Fill in universeId, startPlaceId and ownerId."
+          if [ "$owner_type" != "Group" ] && [ "$owner_type" != "User" ]; then
+            echo "::error::roblox.json ownerType must be Group or User."
             exit 1
           fi
           if [ -z "$ROBLOX_OPEN_CLOUD_API_KEY" ]; then
@@ -49,14 +56,16 @@ jobs:
         run: rojo build -o built.rbxl
 
       - name: Download the latest saved place
-        # Task 10 verifies that this call returns the latest SAVED version of the place.
+        env:
+          ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}
+        # Unverified: this call may return the last published version, not the latest SAVED one.
         run: |
           set -eu
           umask 077
           printf 'x-api-key: %s\n' "$ROBLOX_OPEN_CLOUD_API_KEY" > "$RUNNER_TEMP/headers.txt"
           fallback="Could not download the place. Save in Studio and use File -> Publish to Roblox."
 
-          status=$(curl -sS -o delivery.json -w '%{http_code}' -H "@$RUNNER_TEMP/headers.txt" \
+          status=$(curl -sS --max-time 120 -o delivery.json -w '%{http_code}' -H "@$RUNNER_TEMP/headers.txt" \
             "https://apis.roblox.com/asset-delivery-api/v1/assetId/$PLACE_ID") || {
             echo "::error::$fallback"
             exit 1
@@ -73,7 +82,7 @@ jobs:
             echo "::error::Asset delivery returned no location. $fallback"
             exit 1
           fi
-          curl -fsS -o live.rbxl "$location" || {
+          curl -fsS --max-time 120 -o live.rbxl "$location" || {
             echo "::error::$fallback"
             exit 1
           }
@@ -82,13 +91,15 @@ jobs:
         run: lune run swap live.rbxl built.rbxl default.project.json out.rbxl
 
       - name: Publish
+        env:
+          ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}
         run: |
           set -eu
           umask 077
           printf 'x-api-key: %s\n' "$ROBLOX_OPEN_CLOUD_API_KEY" > "$RUNNER_TEMP/headers.txt"
           base="https://apis.roblox.com"
 
-          status=$(curl -sS -o publish.json -w '%{http_code}' -X PATCH \
+          status=$(curl -sS --max-time 120 -o publish.json -w '%{http_code}' -X PATCH \
             -H "@$RUNNER_TEMP/headers.txt" \
             --form-string "request={\"assetId\":$PLACE_ID,\"assetType\":\"Place\",\"published\":true}" \
             -F "fileContent=@out.rbxl;type=application/octet-stream" \
@@ -109,7 +120,7 @@ jobs:
           fi
 
           for attempt in $(seq 1 30); do
-            status=$(curl -sS -o operation.json -w '%{http_code}' \
+            status=$(curl -sS --max-time 30 -o operation.json -w '%{http_code}' \
               -H "@$RUNNER_TEMP/headers.txt" "$base/assets/v1/$operation")
             if [ "$status" != "200" ]; then
               echo "Operation poll returned HTTP $status:"
@@ -120,7 +131,9 @@ jobs:
             if [ "$(jq -r '.done // false' operation.json)" = "true" ]; then
               break
             fi
-            sleep 2
+            if [ "$attempt" -lt 30 ]; then
+              sleep 2
+            fi
           done
 
           if [ "$(jq -r '.done // false' operation.json)" != "true" ]; then
