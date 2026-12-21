@@ -150,9 +150,10 @@ Report what you ran and what happened. If you couldn't run a step (for example, 
 A merge to `main` runs `.github/workflows/publish.yml`. It builds the scripts with Rojo, downloads the latest **saved** version of `startPlaceId`, swaps in only the instances mapped by `default.project.json` (`lune run swap`), and publishes through Open Cloud. The run summary shows the new revision.
 
 - **Save before you merge.** CI starts from the latest saved version, so world edits made in Studio must be saved (`save_place`) first or they are lost.
-- **Verified 2026-12-21:** the download returns the latest *saved* version (not the published one). It needs the key scope `legacy-asset:manage`; without it CI fails with a 403 "Scope not authorized".
-- **Approval.** The publish job uses the `production` GitHub environment. Create it in the repo settings with a required reviewer; the job waits for that approval.
-- **Secret.** Add the `ROBLOX_OPEN_CLOUD_API_KEY` repo secret. Fill in `roblox.json` (`universeId`, `startPlaceId`, `ownerType`, `ownerId`); the workflow fails while any ID is 0.
+- **Verified 2026-12-21:** the download returns the latest *saved* version (not the published one). It needs the key scope `legacy-asset:manage`; without it the publish job fails with a 403 "Scope not authorized".
+- **Preflight.** A `preflight` job runs first, with no environment. It checks, in order: `roblox.json` has positive numeric `universeId`, `startPlaceId`, `ownerId` and `ownerType` Group or User; the `ROBLOX_OPEN_CLOUD_API_KEY` secret is set; the `production` environment exists and has at least one required reviewer. On the first miss it writes a notice and a summary line saying what to fix, and the run ends green without publishing. An unconfigured repo therefore skips; it never publishes without a reviewer.
+- **Approval.** The `publish` job uses the `production` GitHub environment, so it waits for the required reviewer.
+- **CI key.** Each game has its own Open Cloud key: created under your account, with only this game's experience, an expiry, and only the scopes `asset:write` (publish and the operation poll) and `legacy-asset:manage` (download the saved place). See `.env.example`. Its value goes in the `ROBLOX_OPEN_CLOUD_API_KEY` repo secret and nowhere else; never reuse a personal multi-game key. Fill in `roblox.json` (`universeId`, `startPlaceId`, `ownerType`, `ownerId`).
 - **Fallback.** If the workflow can't download the place, save in Studio and use File -> Publish to Roblox.
 - Rojo output is never published on its own.
 

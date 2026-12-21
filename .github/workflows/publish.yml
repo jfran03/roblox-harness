@@ -15,20 +15,35 @@ permissions:
   contents: read
 
 jobs:
-  publish:
+  # Runs without an environment so it never creates one. Skips (green) unless everything is set up.
+  preflight:
     runs-on: ubuntu-latest
-    environment: production
-    timeout-minutes: 20
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # GET /repos/{owner}/{repo}/environments/{name} needs "Actions" repository permission (read)
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+      universe_id: ${{ steps.check.outputs.universe_id }}
+      place_id: ${{ steps.check.outputs.place_id }}
     steps:
       - uses: actions/checkout@v4
 
-      - uses: ok-nick/setup-aftman@v0.4.2
-
-      - name: Read roblox.json
+      - name: Check roblox.json and secret
+        id: check
         env:
           ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}
         run: |
-          set -eu
+          set -u
+          skip() {
+            echo "::notice::Publish skipped: $1"
+            echo "### Publish skipped" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "$1" >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+
           universe_id=$(jq -r '.universeId' roblox.json)
           place_id=$(jq -r '.startPlaceId' roblox.json)
           owner_id=$(jq -r '.ownerId' roblox.json)
@@ -36,21 +51,52 @@ jobs:
           for value in "$universe_id" "$place_id" "$owner_id"; do
             case "$value" in
               ''|*[!0-9]*|0*)
-                echo "::error::roblox.json needs positive numeric universeId, startPlaceId and ownerId."
-                exit 1
+                skip "roblox.json needs positive numeric universeId, startPlaceId and ownerId. Fill them in and push."
                 ;;
             esac
           done
           if [ "$owner_type" != "Group" ] && [ "$owner_type" != "User" ]; then
-            echo "::error::roblox.json ownerType must be Group or User."
-            exit 1
+            skip "roblox.json ownerType must be Group or User."
           fi
+
           if [ -z "$ROBLOX_OPEN_CLOUD_API_KEY" ]; then
-            echo "::error::The ROBLOX_OPEN_CLOUD_API_KEY repo secret is not set."
-            exit 1
+            skip "The ROBLOX_OPEN_CLOUD_API_KEY repo secret is not set. Create the game's CI key (see .env.example) and run: gh secret set ROBLOX_OPEN_CLOUD_API_KEY --repo $GITHUB_REPOSITORY"
           fi
-          echo "UNIVERSE_ID=$universe_id" >> "$GITHUB_ENV"
-          echo "PLACE_ID=$place_id" >> "$GITHUB_ENV"
+
+          status=$(curl -sS --max-time 30 -o environment.json -w '%{http_code}' \
+            -H "Authorization: Bearer ${{ github.token }}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/environments/production") || status="curl-error"
+          if [ "$status" = "404" ]; then
+            skip "The production environment does not exist. Create it in Settings > Environments with a required reviewer."
+          fi
+          if [ "$status" != "200" ]; then
+            skip "Could not read the production environment (HTTP $status). Publishing stays off until it can be checked."
+          fi
+          reviewers=$(jq '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]?] | length' environment.json)
+          if [ "${reviewers:-0}" -lt 1 ]; then
+            skip "The production environment has no required reviewer. Add one in Settings > Environments > production."
+          fi
+
+          {
+            echo "ready=true"
+            echo "universe_id=$universe_id"
+            echo "place_id=$place_id"
+          } >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: preflight
+    if: needs.preflight.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    env:
+      UNIVERSE_ID: ${{ needs.preflight.outputs.universe_id }}
+      PLACE_ID: ${{ needs.preflight.outputs.place_id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ok-nick/setup-aftman@v0.4.2
 
       - name: Build scripts with Rojo
         run: rojo build -o built.rbxl
