@@ -66,14 +66,24 @@ jobs:
 
           # A merge to main is the approval. Direct pushes must not publish; manual runs are deliberate.
           if [ "$GITHUB_EVENT_NAME" = "push" ]; then
-            status=$(curl -sS --max-time 30 -o "$RUNNER_TEMP/pulls.json" -w '%{http_code}' \
-              -H "Authorization: Bearer $GH_TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls") || status="curl-error"
-            if [ "$status" != "200" ]; then
-              skip "Could not check whether this push came from a merged pull request (HTTP $status). Publishing stays off until it can be checked."
-            fi
-            merged=$(jq '[.[]? | select(.merged_at != null and .base.ref == "main")] | length' "$RUNNER_TEMP/pulls.json")
+            # The commit-to-PR association can lag the push event, so retry a few times.
+            merged=0
+            for attempt in 1 2 3; do
+              status=$(curl -sS --max-time 30 -o "$RUNNER_TEMP/pulls.json" -w '%{http_code}' \
+                -H "Authorization: Bearer $GH_TOKEN" \
+                -H "Accept: application/vnd.github+json" \
+                "https://api.github.com/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls") || status="curl-error"
+              if [ "$status" != "200" ]; then
+                skip "Could not check whether this push came from a merged pull request (HTTP $status). Publishing stays off until it can be checked."
+              fi
+              merged=$(jq '[.[]? | select(.merged_at != null and .base.ref == "main")] | length' "$RUNNER_TEMP/pulls.json")
+              if [ "${merged:-0}" -ge 1 ]; then
+                break
+              fi
+              if [ "$attempt" -lt 3 ]; then
+                sleep 5
+              fi
+            done
             if [ "${merged:-0}" -lt 1 ]; then
               skip "This push to main did not come from a merged pull request. Open a PR and merge it to publish, or use Run workflow."
             fi
