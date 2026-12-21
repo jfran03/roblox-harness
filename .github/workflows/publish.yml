@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      actions: read # GET /repos/{owner}/{repo}/environments/{name} needs "Actions" repository permission (read)
+      pull-requests: read # GET /repos/{owner}/{repo}/commits/{sha}/pulls needs "Pull requests" repository permission (read)
     outputs:
       ready: ${{ steps.check.outputs.ready }}
       universe_id: ${{ steps.check.outputs.universe_id }}
@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check roblox.json and secret
+      - name: Check roblox.json, secret and merged PR
         id: check
         env:
           ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}
@@ -64,19 +64,19 @@ jobs:
             skip "The ROBLOX_OPEN_CLOUD_API_KEY repo secret is not set. Create the game's CI key (see .env.example) and run: gh secret set ROBLOX_OPEN_CLOUD_API_KEY --repo $GITHUB_REPOSITORY"
           fi
 
-          status=$(curl -sS --max-time 30 -o "$RUNNER_TEMP/environment.json" -w '%{http_code}' \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/environments/production") || status="curl-error"
-          if [ "$status" = "404" ]; then
-            skip "The production environment does not exist. Create it in Settings > Environments with a required reviewer."
-          fi
-          if [ "$status" != "200" ]; then
-            skip "Could not read the production environment (HTTP $status). Publishing stays off until it can be checked."
-          fi
-          reviewers=$(jq '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]?] | length' "$RUNNER_TEMP/environment.json")
-          if [ "${reviewers:-0}" -lt 1 ]; then
-            skip "The production environment has no required reviewer. Add one in Settings > Environments > production."
+          # A merge to main is the approval. Direct pushes must not publish; manual runs are deliberate.
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            status=$(curl -sS --max-time 30 -o "$RUNNER_TEMP/pulls.json" -w '%{http_code}' \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls") || status="curl-error"
+            if [ "$status" != "200" ]; then
+              skip "Could not check whether this push came from a merged pull request (HTTP $status). Publishing stays off until it can be checked."
+            fi
+            merged=$(jq '[.[]? | select(.merged_at != null and .base.ref == "main")] | length' "$RUNNER_TEMP/pulls.json")
+            if [ "${merged:-0}" -lt 1 ]; then
+              skip "This push to main did not come from a merged pull request. Open a PR and merge it to publish, or use Run workflow."
+            fi
           fi
 
           {
@@ -89,7 +89,6 @@ jobs:
     needs: preflight
     if: needs.preflight.outputs.ready == 'true'
     runs-on: ubuntu-latest
-    environment: production
     timeout-minutes: 20
     env:
       UNIVERSE_ID: ${{ needs.preflight.outputs.universe_id }}
