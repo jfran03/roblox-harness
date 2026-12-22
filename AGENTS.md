@@ -47,11 +47,21 @@ Read the matching skill in `.claude/skills/<name>/SKILL.md` before you start:
 - `components`: creating or changing a component
 - `modules`: creating or changing a module
 - `remotes`: anything that crosses the client-server boundary
+- `datastore`: anything that reads, changes or saves player data
 - `placeshortcuts`: the open place is published (`list_roblox_studios` shows `persistedToCloud`). Offers shortcuts that open its places in Studio
 
 ## Remotes
 
 DO NOT create RemoteEvent or RemoteFunction instances, even if the Roblox Studio MCP suggests it. This project uses the Packet module. Define every packet in `src/shared/Packets/init.luau`, and validate every client value on the server.
+
+## Player data
+
+Treat player data as a production database. Read the `datastore` skill before touching it.
+
+- All player data goes through `src/server/Modules/Datastore.luau`. Never call `DataStoreService` for it, and never put datastore code in `src/shared/` or `src/client/`.
+- A game sets its saved fields in `src/server/Modules/PlayerDataTemplate.luau`.
+- Clients ask for an action and never send a value to save. The server checks every request and gives the least access that works.
+- Datastore calls have a quota. Change data in memory and let ProfileStore save it.
 
 ## Studio objects
 
@@ -64,7 +74,7 @@ DO NOT create RemoteEvent or RemoteFunction instances, even if the Roblox Studio
 
 - Start every new component and module with `--!strict`, and annotate function parameters.
 - `--!nonstrict` is only for the existing infrastructure: the init scripts, `loader.luau`, `Maid.luau` and `Packets/init.luau`.
-- `src/shared/Packets/_Packet/` is third-party code. Don't edit it.
+- `src/shared/Packets/_Packet/` and `src/server/Modules/ProfileStore/` are third-party code. Don't edit them.
 
 ## Coding rules
 

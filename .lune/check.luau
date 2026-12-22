@@ -27,6 +27,7 @@ local steps = {
 			"--sourcemap=sourcemap.json",
 			"--definitions=" .. DEFINITIONS,
 			"--ignore=**/_Packet/**",
+			"--ignore=**/Modules/ProfileStore/**",
 			"src",
 		},
 	},
