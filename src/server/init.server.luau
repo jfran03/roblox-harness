@@ -82,11 +82,11 @@ local function playerAdded(player: Player)
 		player.CharacterAppearanceLoaded:Wait()
 	end
 
+	player.CharacterAdded:Connect(characterAdded)
+
 	if player.Character then
 		characterAdded(player.Character)
 	end
-
-	player.CharacterAdded:Connect(characterAdded)
 end
 
 for _, player in pairs(game.Players:GetPlayers()) do
