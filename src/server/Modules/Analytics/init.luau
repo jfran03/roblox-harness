@@ -98,6 +98,17 @@ function Analytics.Get(player: Player, name: string): Record.Value?
 	return if current then current.Log.State[name] else nil
 end
 
+function Analytics.Total(player: Player, name: string): number
+	local current = open[player]
+	return if current then current.Log.Totals[name] or 0 else 0
+end
+
+function Analytics.Row(player: Player, name: string, make: () -> Record.Row)
+	write(player, function(log, session, now)
+		Record.Row(log, session, name, make(), now)
+	end)
+end
+
 function Analytics.Open(player: Player, activity: string)
 	write(player, function(_, session)
 		session.Open = activity

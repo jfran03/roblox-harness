@@ -2,6 +2,8 @@
 export type Value = string | number | boolean
 export type Mark = "Viewed" | "Tried" | "Short" | "Bought"
 
+export type Row = { [string]: Value }
+
 export type Item = {
 	Viewed: number,
 	Tried: number,
@@ -45,11 +47,13 @@ export type Log = {
 	Firsts: { [string]: First },
 	State: { [string]: Value },
 	Sessions: { Session },
+	Rows: { [string]: { Row } },
 }
 
 local Record = {
 	Version = 1,
 	Kept = 20,
+	KeptRows = 300,
 }
 
 local function add(counts: { [string]: number }, name: string, amount: number)
@@ -84,6 +88,7 @@ function Record.Fresh(): Log
 		Firsts = {},
 		State = {},
 		Sessions = {},
+		Rows = {},
 	}
 end
 
@@ -154,6 +159,19 @@ end
 function Record.Set(log: Log, session: Session, name: string, value: Value)
 	log.State[name] = value
 	session.State[name] = value
+end
+
+function Record.Row(log: Log, session: Session, name: string, row: Row, now: number)
+	local rows = log.Rows[name] or {}
+	log.Rows[name] = rows
+	local last = rows[#rows]
+	row.No = if last then (last.No :: number) + 1 else 1
+	row.At = now
+	row.Visit = session.Visit
+	table.insert(rows, row)
+	while #rows > Record.KeptRows do
+		table.remove(rows, 1)
+	end
 end
 
 function Record.First(log: Log, session: Session, name: string, now: number)

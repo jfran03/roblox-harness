@@ -129,6 +129,14 @@ check("counts", log.Totals.Won == 3 and session.Counts.Won == 3)
 check("currency", log.In.Quest == 50 and log.Out.Sword == 20)
 check("items", log.Items.Sword.Short == 1 and log.Items.Sword.Gap == 30)
 check("the first time is kept", log.Firsts.Purchase.Totals.Won == 2 and log.Firsts.Purchase.Seconds == 30)
+for index = 1, Record.KeptRows + 5 do
+	Analytics.Row(ana, "Choice", function()
+		return { Picked = index }
+	end)
+end
+local rows = log.Rows.Choice
+check("only recent rows are kept", #rows == Record.KeptRows and rows[1].No == 6 and rows[1].Picked == 6)
+check("a total can be read", Analytics.Total(ana, "Won") == 3 and Analytics.Total(ana, "Lost") == 0)
 Analytics.Count(ana, "Bad", 0 / 0)
 check("a bad number is not saved", log.Totals.Bad == nil)
 
