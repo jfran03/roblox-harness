@@ -48,7 +48,12 @@ Read the matching skill in `.claude/skills/<name>/SKILL.md` before you start:
 - `modules`: creating or changing a module
 - `remotes`: anything that crosses the client-server boundary
 - `datastore`: anything that reads, changes or saves player data
+- `playtest`: any playtest through the Studio MCP. Fewer calls, state read as text, clicks by instance
 - `placeshortcuts`: the open place is published (`list_roblox_studios` shows `persistedToCloud`). Offers shortcuts that open its places in Studio
+
+## Interface
+
+Colours and fonts come from `src/shared/Modules/Theme.luau`. Never write a colour or a font into a component. The starter values are placeholders: a new game replaces them with its own art direction before it builds any interface.
 
 ## Remotes
 
@@ -150,8 +155,10 @@ For multi-step tasks, state a brief plan first:
 
 Work is done only when both of these pass:
 
-1. `lune run check` runs the build, formatting, lint and type checks. Fix formatting with `stylua src`.
-2. A playtest through the Studio MCP: start play, exercise the change, read the console output, then stop play. The change must work and add no new errors or warnings.
+1. `lune run check` runs the build, formatting, lint and type checks, then every spec in `.lune/`. Fix formatting with `stylua src .lune`.
+   - A spec is a file named `.lune/<name>.spec.luau` that asserts and exits. Write one for any logic that needs no running game. To load a client module in a spec, use `.lune/support/client.luau`, which swaps in stand-ins for the modules and services it requires.
+   - Run one alone with `lune run <name>.spec`.
+2. A playtest through the Studio MCP, following the `playtest` skill: start play, exercise the change, read the console output, then stop play. The change must work and add no new errors or warnings.
 
 Report what you ran and what happened. If you couldn't run a step (for example, Studio isn't open), say so.
 

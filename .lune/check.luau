@@ -33,6 +33,18 @@ local steps = {
 	},
 }
 
+local specs = {}
+for _, file in fs.readDir(".lune") do
+	local name = string.match(file, "^(.+%.spec)%.luau$")
+	if name then
+		table.insert(specs, name)
+	end
+end
+table.sort(specs)
+for _, name in specs do
+	table.insert(steps, { name = name, program = "lune", args = { "run", name } })
+end
+
 local failed = {}
 for _, step in steps do
 	print("\n== " .. step.name)
