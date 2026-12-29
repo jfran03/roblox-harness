@@ -172,34 +172,40 @@ GitHub publishes the game, never Studio and never Rojo on its own. A run of `.gi
 | `dev/<name>` into `main` | the live game | dev |
 | anything else into `main` | the live game | live |
 
+Without a dev game there is only the live map, so every merge into `main` uses it. See "Without a dev game".
+
 Merging is the approval, so agents never merge. A push that didn't come from a merged pull request publishes nothing, and neither does a change to `graphics/` alone, which starts no run at all. When something can't be checked, the run publishes nothing and says why in its first error or notice.
 
 Until `roblox.json` and the key are filled in, every run skips with a notice and ends green. See "Setting up a new game".
 
 ### The two states
 
-`state` in `roblox.json` is `INDEV` or `LIVE`. New games start as `INDEV`. A missing state counts as `LIVE`. Only the user decides to change it, and it changes through a pull request.
+`state` in `roblox.json` is `INDEV` or `LIVE`. New games start as `INDEV`. A missing state counts as `LIVE`. Only the user decides to change it, and it changes through a pull request. See "Going LIVE".
 
 - **INDEV:** no players to protect. Any branch may go into `main`, and the items on sale aren't checked before a publish.
-- **LIVE:** only `dev/`, `fix/` and `revert-` branches of this repo may go into `main`. Before each live publish, the run checks the items on sale (see "Items on sale").
+- **LIVE:** only `dev/`, `fix/` and `revert-` branches of this repo may go into `main`. Before each live publish, the run checks the items on sale (see "Items on sale"). Nothing else depends on the state.
 
 The **Branch check** on a pull request into `main` fails when its branch isn't one of those. It warns and doesn't block: merging anyway publishes to players. Point the pull request at the open `dev/` branch, or rename the branch to `fix/` if it really is urgent. The check uses the rules and state already in `main`, not the pull request's own.
 
 ### Without a dev game
 
-A dev game is optional. While both `dev` ids are `0`, work on a branch, save the live place, and merge the pull request into `main`: it publishes to the live game with the live map. **Run workflow** on `main` does the same, whatever `map` says, unless you choose `dev`, which stops.
+A dev game is optional. While both `dev` ids are `0`, or `dev` is missing, there is only the live map. Every pull request merged into `main` publishes to the live game with that map, and **Run workflow** on `main` does the same, unless you choose the `dev` map, which stops.
 
-Don't use `dev/` branches yet. They publish nothing, and merging one into `main` stops the run, because it needs the dev game's map. If that happened, use **Run workflow** on `main`: it ships the merged code with the live map.
+- **INDEV:** work on any branch, save the live place, and merge the pull request into `main`.
+- **LIVE:** collect an update on `dev/<name>`, as in "A normal feature". A merge into that branch publishes nothing: its run ends green with a "Not published" notice until the game has dev ids. Try the work in Studio instead. Merging `dev/<name>` into `main` ships the update, and a notice says that it used the live map. Urgent fixes use `fix/<name>` as usual.
 
-The rest of this section, up to "When a run fails", is for a game with a dev game.
+Anything saved in the live place ships with the next publish, even an urgent fix. Save an update's map changes just before its release.
+
+If only some of the `dev` ids are filled in, releases stop until the rest are.
+
+The rest of this section, up to "When a run fails", is written for a game with a dev game. Without one, use the live place wherever it says the dev game's place, and skip the steps that try or repeat something in the dev game.
 
 ### A normal feature
 
-1. Branch from the open `dev/<name>` branch. If there is none, create it from `main` and push it. First check that the dev map holds everything in the live map.
+1. Branch from the open `dev/<name>` branch. If there is none, start the update. First check that the dev map holds everything in the live map. Then create the branch from `main`, push it with one empty commit (`git commit --allow-empty`, because GitHub needs a commit to compare), and open its draft pull request into `main` at once. Every later merge rewrites that pull request's list of merged work.
 2. Make map changes in the dev game's place and save it.
 3. Open the feature's pull request into `dev/<name>`. Once the user merges it, the dev game updates.
-4. If `dev/<name>` has no pull request into `main` yet, open a draft one at once. GitHub needs a commit to compare, so push one empty commit to the branch first (`git commit --allow-empty`). Every later merge rewrites its list of merged work.
-5. Try the feature in the dev game.
+4. Try the feature in the dev game.
 
 Keep one `dev/` branch open at a time. They all publish to the same dev game.
 
@@ -237,7 +243,7 @@ The last error says which of these happened.
 |---|---|
 | Not published | Do what the first error says. If it names no other way, rerun the failed run |
 | The game WAS published, but its servers were not restarted | **Run workflow** with `restart only` |
-| It is unknown whether the game was published | Look at the place's version history in Roblox. If the new version is there, **Run workflow** with `restart only`. If not, publish again |
+| It is unknown whether the game was published | Look at the place's version history in Roblox. If the new version is there, **Run workflow** with `restart only`, unless that game's `restartMinutes` is `0`: then nothing more is needed, and `restart only` would fail. If not, publish again |
 
 - **Rerun** uses the same commit and picks the map again by the same rules. It is refused once the branch has moved on. Never rerun a release that already published: it ships the dev map as it is saved now, with any unfinished work. To restart its servers, use `restart only`.
 - **Run workflow** works on `main` and `dev/` branches. `action` is `publish` or `restart only`. On `main` in a game with a dev game, check the live place's version history in Roblox, then choose the `map`: `live` if every release in `main` went out or was undone, otherwise `dev`.
@@ -252,7 +258,13 @@ The last error says which of these happened.
 
 After a publish, servers on an older version close after the minutes that `restartMinutes` in `roblox.json` gives for that game: `0` means never, otherwise 1 to 240. Dev starts at `1`. Live starts at `0`, so its servers update as they empty.
 
-The template has no code that protects what players are doing when a server closes. Write and publish that first. Servers that are already running don't have it, so wait at least a day before you set `restartMinutes.live` in a small pull request.
+The template has no code that protects what players are doing when a server closes. Write and publish that first. Servers that are already running don't have it.
+
+To turn live restarts on:
+
+1. Check that no live server still runs code from before that protection, because the publish in step 3 restarts servers itself. In Roblox's Creator Dashboard, open the live experience, then **Server Management**, then the place. Every server's **Place Version** must be at least the version made by the first live publish that has the protection, which the place's version history shows. If one is older, wait and look again.
+2. On a `change/<name>` branch from `main`, set `restartMinutes.live` in `roblox.json` to `15`. The key needs `universe:write`.
+3. Open its pull request into `main`. In a LIVE game the Branch check is expected to fail there. Look at the servers again just before the user merges it.
 
 ### Items on sale
 
@@ -300,6 +312,31 @@ The key can publish to both games, so only the branch and the ids in `roblox.jso
 3. Put its ids in three places: `dev` in `roblox.json` (`universeId`, `startPlaceId`), `PINNED.dev` in `.lune/environment.spec.luau`, and `DEV_GAME_ID` in `src/server/Modules/Environment.luau` (the universe id). `lune run check` fails until they agree.
 4. The user adds the dev experience to the game's existing key in Roblox's Creator Dashboard, with the same scopes and `universe:write`. The GitHub secret stays as it is.
 5. Merge the ids into `main` first, so that every later branch has them. Then create a `dev/<name>` branch and merge a small pull request into it. The run's summary should name the dev game.
+
+If the pull request that adds the ids stops, `main` holds a commit whose publish isn't known, such as a direct push. That didn't matter while there was one map. Use **Run workflow** on `main` with the `live` map: nothing in `main` was made in the dev map yet. Later runs work again once that publishes.
+
+An open `dev/` branch from before the ids needs them too. Bring `main` into it, and make sure that the dev map holds its map changes, because its release now ships the dev map.
+
+### Going LIVE
+
+The user decides when. Do these in order:
+
+1. If the game has `src/shared/Modules/Products.luau`, the user adds `game-pass:read` and `developer-product:read` to the key. Every listed item must exist in the live game and be on sale. The merge in step 3 is already checked, so without these it stops and publishes nothing.
+2. Ask the user whether to set up a dev game first. Without one, see "Without a dev game".
+3. Set `state` to `LIVE` in `roblox.json` through a pull request into `main`. The Branch check still uses the old state, so any branch passes. Once the user merges it, it publishes like any other merge.
+4. From then on, work goes through `dev/`, `fix/` and `revert-` branches. Move open pull requests that point at `main` onto the open `dev/` branch.
+
+### Pulling this into an existing game
+
+For a game made from an earlier version of this template. Do it on a branch, in one pull request.
+
+1. If `roblox.json` conflicts, keep the game's own `universeId`, `startPlaceId`, `ownerType` and `ownerId`. Never take the template's zeros.
+2. Add the new fields to `roblox.json`:
+   - `state`: ask the user. A missing state counts as `LIVE`: only `dev/`, `fix/` and `revert-` branches may then go into `main` without a failing check, and the items on sale are checked before each live publish. For `LIVE`, do step 1 of "Going LIVE" before the merge.
+   - `dev`: leave both ids at `0` until there is a dev game. A missing `dev` means the same.
+   - `restartMinutes`: leave `live` at `0`. A missing value also means `0`. See "Restarts" before you change it.
+3. Put the game's own ids in `PINNED` at the top of `.lune/environment.spec.luau`. `lune run check` fails until they match `roblox.json`.
+4. Run `lune run check`. The first Branch check passes with a notice, because `main` has no rules yet. The merge publishes to the live game with the live map.
 
 ## Conflicting advice
 
