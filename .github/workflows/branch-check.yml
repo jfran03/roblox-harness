@@ -1,0 +1,40 @@
+name: Branch check
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+
+concurrency:
+  group: branch-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the base branch, never the pull request
+        uses: actions/checkout@v4
+        with:
+          ref: refs/heads/${{ github.base_ref }}
+          persist-credentials: false
+
+      - uses: ok-nick/setup-aftman@v0.4.2
+
+      - name: Check that this branch may go into its base
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          set -euo pipefail
+          if ! grep -qs '^function commands.gate()' .lune/release.luau; then
+            echo "::notice::The base branch has no branch check yet, so this pull request passes."
+            exit 0
+          fi
+          lune run release gate --base "$BASE" --head "$HEAD" --head-repository "$HEAD_REPO" \
+            --repository "$GITHUB_REPOSITORY"

@@ -1,214 +1,295 @@
 name: Publish
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('{0} ({1} map) on {2}', inputs.action, inputs.map, github.ref_name) || '' }}
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'dev/**']
     paths-ignore:
       - 'graphics/**'
   workflow_dispatch:
+    inputs:
+      action:
+        description: Publish this branch, or only restart servers that run an older version
+        type: choice
+        options: [publish, restart only]
+        default: publish
+      map:
+        description: On main, whose map to publish. Check live's version history first. Use live if every release in main went out or was undone, otherwise dev
+        type: choice
+        options: [choose, live, dev]
+        default: choose
 
 concurrency:
-  group: publish
+  group: publish-${{ github.ref }}
   cancel-in-progress: false
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  # Runs without an environment so it never creates one. Skips (green) unless everything is set up.
-  preflight:
+  publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 25
     permissions:
       contents: read
-      pull-requests: read # GET /repos/{owner}/{repo}/commits/{sha}/pulls needs "Pull requests" repository permission (read)
-    outputs:
-      ready: ${{ steps.check.outputs.ready }}
-      universe_id: ${{ steps.check.outputs.universe_id }}
-      place_id: ${{ steps.check.outputs.place_id }}
+      actions: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
-
-      - name: Check roblox.json, secret and merged PR
-        id: check
-        env:
-          ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -u
-          skip() {
-            echo "::notice::Publish skipped: $1"
-            echo "### Publish skipped" >> "$GITHUB_STEP_SUMMARY"
-            echo "" >> "$GITHUB_STEP_SUMMARY"
-            echo "$1" >> "$GITHUB_STEP_SUMMARY"
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          }
-
-          universe_id=$(jq -r '.universeId' roblox.json)
-          place_id=$(jq -r '.startPlaceId' roblox.json)
-          owner_id=$(jq -r '.ownerId' roblox.json)
-          owner_type=$(jq -r '.ownerType' roblox.json)
-          for value in "$universe_id" "$place_id" "$owner_id"; do
-            case "$value" in
-              ''|*[!0-9]*|0*)
-                skip "roblox.json needs positive numeric universeId, startPlaceId and ownerId. Fill them in and push."
-                ;;
-            esac
-          done
-          if [ "$owner_type" != "Group" ] && [ "$owner_type" != "User" ]; then
-            skip "roblox.json ownerType must be Group or User."
-          fi
-
-          if [ -z "$ROBLOX_OPEN_CLOUD_API_KEY" ]; then
-            skip "The ROBLOX_OPEN_CLOUD_API_KEY repo secret is not set. Create the game's CI key (see .env.example) and run: gh secret set ROBLOX_OPEN_CLOUD_API_KEY --repo $GITHUB_REPOSITORY"
-          fi
-
-          # A merge to main is the approval. Direct pushes must not publish; manual runs are deliberate.
-          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
-            # The commit-to-PR association can lag the push event, so retry a few times.
-            merged=0
-            for attempt in 1 2 3; do
-              status=$(curl -sS --max-time 30 -o "$RUNNER_TEMP/pulls.json" -w '%{http_code}' \
-                -H "Authorization: Bearer $GH_TOKEN" \
-                -H "Accept: application/vnd.github+json" \
-                "https://api.github.com/repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls") || status="curl-error"
-              if [ "$status" != "200" ]; then
-                skip "Could not check whether this push came from a merged pull request (HTTP $status). Publishing stays off until it can be checked."
-              fi
-              merged=$(jq '[.[]? | select(.merged_at != null and .base.ref == "main")] | length' "$RUNNER_TEMP/pulls.json")
-              if [ "${merged:-0}" -ge 1 ]; then
-                break
-              fi
-              if [ "$attempt" -lt 3 ]; then
-                sleep 5
-              fi
-            done
-            if [ "${merged:-0}" -lt 1 ]; then
-              skip "This push to main did not come from a merged pull request. Open a PR and merge it to publish, or use Run workflow."
-            fi
-          fi
-
-          {
-            echo "ready=true"
-            echo "universe_id=$universe_id"
-            echo "place_id=$place_id"
-          } >> "$GITHUB_OUTPUT"
-
-  publish:
-    needs: preflight
-    if: needs.preflight.outputs.ready == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      UNIVERSE_ID: ${{ needs.preflight.outputs.universe_id }}
-      PLACE_ID: ${{ needs.preflight.outputs.place_id }}
-    steps:
-      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - uses: ok-nick/setup-aftman@v0.4.2
 
+      - name: Look up what was published before
+        id: look
+        if: inputs.action != 'restart only'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          lune run history look --repository "$GITHUB_REPOSITORY" --branch "$GITHUB_REF_NAME" --sha "$GITHUB_SHA" \
+            --event "$GITHUB_EVENT_NAME" --run "$GITHUB_RUN_ID" \
+            --pulls "$RUNNER_TEMP/pulls.json" --unpublished "$RUNNER_TEMP/unpublished.json"
+
+      - name: Plan
+        id: plan
+        env:
+          ACTION: ${{ inputs.action }}
+          MAP: ${{ inputs.map }}
+          TIP: ${{ steps.look.outputs.tip }}
+          ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY != '' && 'available-to-later-steps' || '' }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF_TYPE" != "branch" ]; then
+            echo "::error::Not published: publishing works only on branches, not on tags."
+            exit 1
+          fi
+          lune run release plan --event "$GITHUB_EVENT_NAME" --branch "$GITHUB_REF_NAME" --sha "$GITHUB_SHA" \
+            --attempt "$GITHUB_RUN_ATTEMPT" --tip "$TIP" --repository "$GITHUB_REPOSITORY" \
+            --pulls "$RUNNER_TEMP/pulls.json" --unpublished "$RUNNER_TEMP/unpublished.json" \
+            --action "$ACTION" --map "$MAP"
+
+      - name: Decide
+        id: decide
+        env:
+          RESULT: ${{ steps.plan.outputs.result }}
+          REASON: ${{ steps.plan.outputs.reason }}
+          ACTION: ${{ steps.plan.outputs.action }}
+          ORDER: ${{ steps.look.outputs.order }}
+          ORDER_REASON: ${{ steps.look.outputs.order_reason }}
+        run: |
+          set -euo pipefail
+          case "$RESULT:$ACTION" in
+            skip:*)
+              printf '### Not published\n\n%s\n' "$REASON" >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            publish:restart)
+              echo "restart=true" >> "$GITHUB_OUTPUT"
+              ;;
+            publish:publish)
+              if [ "$ORDER" != "ok" ]; then
+                echo "::error::Not published: ${ORDER_REASON:-it could not be checked what was published before}."
+                exit 1
+              fi
+              echo "publish=true" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "::error::Not published: the plan gave no clear answer."
+              exit 1
+              ;;
+          esac
+
+      - name: Check the items on sale
+        if: steps.decide.outputs.publish == 'true' && steps.plan.outputs.check_items != 'false'
+        env:
+          ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}
+          UNIVERSE_ID: ${{ steps.plan.outputs.universe_id }}
+        run: lune run release items --universe "$UNIVERSE_ID"
+
       - name: Build scripts with Rojo
+        if: steps.decide.outputs.publish == 'true'
         run: rojo build -o built.rbxl
 
-      - name: Download the latest saved place
+      - name: Download the latest saved map
+        if: steps.decide.outputs.publish == 'true'
         env:
           ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}
-        # Verified 2026-12-21: returns the latest saved version. Needs scope legacy-asset:manage.
+          MAP: ${{ steps.plan.outputs.map }}
+          MAP_PLACE_ID: ${{ steps.plan.outputs.map_place_id }}
         run: |
-          set -eu
+          set -euo pipefail
+          stop() {
+            echo "::error::Not published: could not download the $MAP map. $1"
+            exit 1
+          }
+          if [ -z "$ROBLOX_OPEN_CLOUD_API_KEY" ]; then
+            stop "The key is not set."
+          fi
           umask 077
-          printf 'x-api-key: %s\n' "$ROBLOX_OPEN_CLOUD_API_KEY" > "$RUNNER_TEMP/headers.txt"
-          fallback="Could not download the place. Save in Studio and use File -> Publish to Roblox."
+          headers="$RUNNER_TEMP/headers.txt"
+          trap ': > "$headers"' EXIT
+          printf 'x-api-key: %s\n' "$ROBLOX_OPEN_CLOUD_API_KEY" > "$headers"
 
-          status=$(curl -sS --max-time 120 -o delivery.json -w '%{http_code}' -H "@$RUNNER_TEMP/headers.txt" \
-            "https://apis.roblox.com/asset-delivery-api/v1/assetId/$PLACE_ID") || {
-            echo "::error::$fallback"
-            exit 1
-          }
-          if [ "$status" = "403" ]; then
-            echo "::error::The key lacks legacy-asset:manage. $fallback"
-            exit 1
-          fi
-          if [ "$status" != "200" ]; then
-            echo "Asset delivery returned HTTP $status:"
-            cat delivery.json
-            echo "::error::$fallback"
-            exit 1
-          fi
-
-          location=$(jq -r '.location // empty' delivery.json)
+          status=$(curl -sS --max-time 120 -o "$RUNNER_TEMP/delivery.json" -w '%{http_code}' -H "@$headers" \
+            "https://apis.roblox.com/asset-delivery-api/v1/assetId/$MAP_PLACE_ID") || stop "Roblox did not answer."
+          case "$status" in
+            200) ;;
+            401 | 403 | 404) stop "Roblox returned HTTP $status. The key may not cover the $MAP experience, or may lack legacy-asset:manage." ;;
+            *) stop "Roblox returned HTTP $status." ;;
+          esac
+          location=$(jq -r '.location // empty' "$RUNNER_TEMP/delivery.json") || stop "Roblox's answer could not be read."
           if [ -z "$location" ]; then
-            echo "::error::Asset delivery returned no location. $fallback"
-            exit 1
+            stop "Roblox gave no download address. The key may not cover the $MAP experience."
           fi
-          curl -fsS --compressed --max-time 120 -o live.rbxl "$location" || {
-            echo "::error::$fallback"
-            exit 1
-          }
+          curl -fsS --compressed --max-time 120 -o map.rbxl "$location" || stop "The download failed."
+          if [ ! -s map.rbxl ]; then
+            stop "The file is empty."
+          fi
 
-      - name: Swap the built scripts into the saved place
-        run: lune run swap live.rbxl built.rbxl default.project.json out.rbxl
+      - name: Swap the built scripts into the map
+        if: steps.decide.outputs.publish == 'true'
+        run: lune run swap map.rbxl built.rbxl default.project.json out.rbxl
 
       - name: Publish
+        id: publish
+        if: steps.decide.outputs.publish == 'true'
         env:
           ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}
+          TARGET: ${{ steps.plan.outputs.target }}
+          MAP: ${{ steps.plan.outputs.map }}
+          UNIVERSE_ID: ${{ steps.plan.outputs.universe_id }}
+          PLACE_ID: ${{ steps.plan.outputs.place_id }}
         run: |
-          set -eu
+          set -euo pipefail
+          refused() {
+            echo "published=no" >> "$GITHUB_OUTPUT"
+            echo "::error::Not published: $1"
+            exit 1
+          }
+          unsure() {
+            echo "published=unknown" >> "$GITHUB_OUTPUT"
+            echo "::error::It is unknown whether the game was published: $1"
+            exit 1
+          }
+          said() {
+            jq -r '[.message?, .error.message?, .errors[0].message?] | map(strings) | first // "no message"' "$1" 2>/dev/null \
+              | tr -c '[:alnum:] .,:_/-' ' ' | cut -c1-300 || true
+          }
+          if [ -z "$ROBLOX_OPEN_CLOUD_API_KEY" ]; then
+            refused "the key is not set."
+          fi
+          if [ ! -s out.rbxl ]; then
+            refused "there is no built place."
+          fi
           umask 077
-          printf 'x-api-key: %s\n' "$ROBLOX_OPEN_CLOUD_API_KEY" > "$RUNNER_TEMP/headers.txt"
-          base="https://apis.roblox.com"
+          headers="$RUNNER_TEMP/headers.txt"
+          trap ': > "$headers"' EXIT
+          printf 'x-api-key: %s\n' "$ROBLOX_OPEN_CLOUD_API_KEY" > "$headers"
+          api="https://apis.roblox.com/assets/v1"
+          answer="$RUNNER_TEMP/publish.json"
+          progress="$RUNNER_TEMP/operation.json"
 
-          status=$(curl -sS --max-time 120 -o publish.json -w '%{http_code}' -X PATCH \
-            -H "@$RUNNER_TEMP/headers.txt" \
+          status=$(curl -sS --max-time 120 -o "$answer" -w '%{http_code}' -X PATCH -H "@$headers" \
             --form-string "request={\"assetId\":$PLACE_ID,\"assetType\":\"Place\",\"published\":true}" \
             -F "fileContent=@out.rbxl;type=application/octet-stream" \
-            "$base/assets/v1/assets/$PLACE_ID")
-          if [ "$status" != "200" ]; then
-            echo "Publish returned HTTP $status:"
-            cat publish.json
-            echo "::error::Publish failed."
-            exit 1
-          fi
+            "$api/assets/$PLACE_ID") || unsure "the connection to Roblox failed while sending it."
+          case "$status" in
+            200) ;;
+            408) unsure "Roblox returned HTTP 408 while receiving it." ;;
+            401 | 403 | 404) refused "Roblox returned HTTP $status ($(said "$answer")). The key may not cover the $TARGET experience, or may lack asset:write." ;;
+            4*) refused "Roblox returned HTTP $status ($(said "$answer"))." ;;
+            *) unsure "Roblox returned HTTP $status ($(said "$answer"))." ;;
+          esac
 
-          operation=$(jq -r '.path // empty' publish.json)
-          if [ -z "$operation" ]; then
-            echo "Publish response:"
-            cat publish.json
-            echo "::error::Publish response had no operation path."
-            exit 1
-          fi
+          operation=$(jq -r '.path // empty' "$answer") || unsure "Roblox's answer could not be read."
+          case "$operation" in
+            '' | *[!A-Za-z0-9/._-]*) unsure "Roblox gave no way to follow it." ;;
+          esac
 
-          for attempt in $(seq 1 30); do
-            status=$(curl -sS --max-time 30 -o operation.json -w '%{http_code}' \
-              -H "@$RUNNER_TEMP/headers.txt" "$base/assets/v1/$operation")
-            if [ "$status" != "200" ]; then
-              echo "Operation poll returned HTTP $status:"
-              cat operation.json
-              echo "::error::Could not read the publish operation."
-              exit 1
-            fi
-            if [ "$(jq -r '.done // false' operation.json)" = "true" ]; then
+          finished=false
+          deadline=$((SECONDS + 300))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            status=$(curl -sS --max-time 30 -o "$progress" -w '%{http_code}' -H "@$headers" "$api/$operation") || status=none
+            if [ "$status" = "200" ] && [ "$(jq -r '.done // false' "$progress" || true)" = "true" ]; then
+              finished=true
               break
             fi
-            if [ "$attempt" -lt 30 ]; then
-              sleep 2
-            fi
+            sleep 2
           done
-
-          if [ "$(jq -r '.done // false' operation.json)" != "true" ]; then
-            echo "::error::Publish operation did not finish in time."
-            exit 1
+          if [ "$finished" != "true" ]; then
+            unsure "Roblox did not confirm it in time (last answer: HTTP $status)."
           fi
-          if [ "$(jq -r '.error // empty' operation.json)" != "" ]; then
-            cat operation.json
-            echo "::error::Publish operation failed."
-            exit 1
+          if [ "$(jq -r 'has("error") and .error != null' "$progress")" != "false" ]; then
+            refused "Roblox could not finish it ($(said "$progress"))."
           fi
 
-          revision=$(jq -r '.response.revisionId // "unknown"' operation.json)
-          {
-            echo "### Published"
-            echo ""
-            echo "Place $PLACE_ID in universe $UNIVERSE_ID is now at revision $revision."
-          } >> "$GITHUB_STEP_SUMMARY"
+          revision=$(jq -r '.response.revisionId // "unknown"' "$progress")
+          echo "published=yes" >> "$GITHUB_OUTPUT"
+          echo "::notice::Published to the $TARGET game with the $MAP map, revision $revision."
+          printf '### Published\n\nThe %s game (place %s in universe %s) is now at revision %s, with the %s map.\n' \
+            "$TARGET" "$PLACE_ID" "$UNIVERSE_ID" "$revision" "$MAP" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Restart servers on an older version
+        if: steps.publish.outcome == 'success' || steps.decide.outputs.restart == 'true'
+        env:
+          ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}
+          UNIVERSE_ID: ${{ steps.plan.outputs.universe_id }}
+          PLACE_ID: ${{ steps.plan.outputs.place_id }}
+          RESTART_MINUTES: ${{ steps.plan.outputs.restart_minutes }}
+          AFTER: ${{ steps.decide.outputs.restart == 'true' && 'nothing' || 'publish' }}
+        run: |
+          set -euo pipefail
+          lune run release restart --universe "$UNIVERSE_ID" --place "$PLACE_ID" --minutes "$RESTART_MINUTES" \
+            --after "$AFTER"
+
+      - name: Say whether the game was published
+        if: ${{ !success() }}
+        env:
+          OUTCOME: ${{ steps.publish.outcome }}
+          PUBLISHED: ${{ steps.publish.outputs.published }}
+          RESTART_ONLY: ${{ steps.decide.outputs.restart }}
+        run: |
+          set -euo pipefail
+          case "$RESTART_ONLY:$OUTCOME:$PUBLISHED" in
+            true:*) message="This run only restarts servers, and that did not finish. Nothing was published." ;;
+            *:success:* | *:yes) message="The game WAS published, but its servers were not restarted. Use Run workflow with \`restart only\`." ;;
+            *:failure:no | *:skipped:* | ::*) message="Not published: this run stopped before anything reached the game. The first error says why." ;;
+            *) message="It is unknown whether the game was published. Check the place's version history in Roblox. If the new version is there, use Run workflow with \`restart only\`; if not, publish again." ;;
+          esac
+          echo "::error::$message"
+          printf '### This run failed\n\n%s\n' "$message" >> "$GITHUB_STEP_SUMMARY"
+
+  notes:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/dev/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: ok-nick/setup-aftman@v0.4.2
+
+      - name: Update the list in the open pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          head=$(jq -rn --arg head "${GITHUB_REPOSITORY%%/*}:$GITHUB_REF_NAME" '$head | @uri')
+          gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&head=$head" > "$RUNNER_TEMP/open.json"
+          count=$(jq 'if type == "array" then length else error("not a list") end' "$RUNNER_TEMP/open.json")
+          if [ "$count" = "0" ]; then
+            echo "::notice::No open pull request from $GITHUB_REF_NAME into main, so there is no list to update."
+            exit 0
+          fi
+          jq '.[0]' "$RUNNER_TEMP/open.json" > "$RUNNER_TEMP/pr.json"
+          number=$(jq -r '.number' "$RUNNER_TEMP/pr.json")
+          lune run history merged --repository "$GITHUB_REPOSITORY" --base "$GITHUB_REF_NAME" --out "$RUNNER_TEMP/merged.json"
+          lune run release notes --pr "$RUNNER_TEMP/pr.json" --merged "$RUNNER_TEMP/merged.json" --out "$RUNNER_TEMP/body.md"
+          jq -n --rawfile body "$RUNNER_TEMP/body.md" '{body: $body}' > "$RUNNER_TEMP/patch.json"
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$number" --input "$RUNNER_TEMP/patch.json" > /dev/null
+          echo "Updated the list in #$number."
