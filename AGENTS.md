@@ -311,9 +311,9 @@ The key can publish to both games, so only the branch and the ids in `roblox.jso
 2. Save a copy of the live place into it, so that the dev map holds everything in the live map. Check this again before the first `dev/` release.
 3. Put its ids in three places: `dev` in `roblox.json` (`universeId`, `startPlaceId`), `PINNED.dev` in `.lune/environment.spec.luau`, and `DEV_GAME_ID` in `src/server/Modules/Environment.luau` (the universe id). `lune run check` fails until they agree.
 4. The user adds the dev experience to the game's existing key in Roblox's Creator Dashboard, with the same scopes and `universe:write`. The GitHub secret stays as it is.
-5. Merge the ids into `main` first, so that every later branch has them. Then create a `dev/<name>` branch and merge a small pull request into it. The run's summary should name the dev game.
+5. Merge the ids into `main` first, on a `change/<name>` branch and never a `dev/` branch, so that every later branch has them. A `dev/` branch would ship the dev map with that merge. In a LIVE game the Branch check is expected to fail on this pull request. Then create a `dev/<name>` branch and merge a small pull request into it. The run's summary should name the dev game.
 
-If the pull request that adds the ids stops, `main` holds a commit whose publish isn't known, such as a direct push. That didn't matter while there was one map. Use **Run workflow** on `main` with the `live` map: nothing in `main` was made in the dev map yet. Later runs work again once that publishes.
+If the pull request that adds the ids stops, `main` holds a commit whose publish isn't known: a direct push, or an earlier `dev/` merge whose run failed or was skipped. That didn't matter while there was one map. Use **Run workflow** on `main` with the `live` map, even if the error also offers `dev`: nothing in `main` was made in the dev map yet, and the dev map may lack newer work saved in the live place. Later runs work again once that publishes.
 
 An open `dev/` branch from before the ids needs them too. Bring `main` into it, and make sure that the dev map holds its map changes, because its release now ships the dev map.
 
