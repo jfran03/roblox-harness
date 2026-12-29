@@ -1,6 +1,15 @@
 {
+  "state": "INDEV",
   "universeId": 0,
   "startPlaceId": 0,
   "ownerType": "Group",
-  "ownerId": 0
+  "ownerId": 0,
+  "dev": {
+    "universeId": 0,
+    "startPlaceId": 0
+  },
+  "restartMinutes": {
+    "live": 0,
+    "dev": 1
+  }
 }

@@ -3,11 +3,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Environment = require(script.Parent.Environment)
 local Maid = require(ReplicatedStorage.Shared.Modules.Maid)
 local PlayerDataTemplate = require(script.Parent.PlayerDataTemplate)
 local ProfileStore = require(script.Parent.ProfileStore)
 
-local STORE_NAME = "PlayerData"
+local STORE_NAME = if Environment.IsDev then "PlayerData_Dev" else "PlayerData"
 local KEY_PREFIX = "Player_"
 local LOADED_ATTRIBUTE = "DataLoaded"
 
