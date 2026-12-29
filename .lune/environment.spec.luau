@@ -83,11 +83,26 @@ expect("Studio on the live place", LIVE, true, DEV, false)
 
 local roblox = serde.decode("json", fs.readFile("roblox.json"))
 local shipped = place(roblox.universeId, false)
-check("live universe is the pinned one", roblox.universeId == PINNED.universeId)
-check("live place is the pinned one", roblox.startPlaceId == PINNED.startPlaceId)
-check("dev universe is the pinned one", roblox.dev.universeId == PINNED.dev.universeId)
-check("dev place is the pinned one", roblox.dev.startPlaceId == PINNED.dev.startPlaceId)
-check("DEV_GAME_ID matches roblox.json", shipped.DEV_GAME_ID == roblox.dev.universeId)
+local robloxDev = roblox.dev or {}
+local devUniverse, devPlace = robloxDev.universeId or 0, robloxDev.startPlaceId or 0
+
+local function pinned(name: string, found: any, wanted: number)
+	check(
+		`{name} in roblox.json is {found}, but PINNED at the top of .lune/environment.spec.luau says {wanted}. `
+			.. "Fill in this game's own ids in both.",
+		found == wanted
+	)
+end
+
+pinned("universeId", roblox.universeId, PINNED.universeId)
+pinned("startPlaceId", roblox.startPlaceId, PINNED.startPlaceId)
+pinned("dev.universeId", devUniverse, PINNED.dev.universeId)
+pinned("dev.startPlaceId", devPlace, PINNED.dev.startPlaceId)
+check(
+	`DEV_GAME_ID in src/server/Modules/Environment.luau is {shipped.DEV_GAME_ID}, but dev.universeId in roblox.json is {devUniverse}. `
+		.. "Fill in the dev game's universe id in both, or 0 in both without a dev game.",
+	shipped.DEV_GAME_ID == devUniverse
+)
 check("the live game is never the dev game", not shipped.IsDev)
 check(
 	"live and dev are different games",
