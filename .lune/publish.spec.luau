@@ -512,6 +512,9 @@ stops("unfilled template on dev/1", { config = unfilled, branch = "dev/1" }, tru
 local solo = with({ state = "INDEV", dev = NO_DEV, restartMinutes = { live = 0, dev = 1 } })
 for label, case in
 	{
+		["release"] = {},
+		["release after an unread history"] = { unlisted = true },
+		["fix into main"] = { from = "fix/b" },
 		["feature into main"] = { from = "feature" },
 		["feature into main after a direct push"] = { from = "feature", unlisted = true },
 		["run on main"] = { event = "workflow_dispatch", action = "publish", map = "choose" },
@@ -523,9 +526,24 @@ do
 	table.remove(wanted, 1)
 	table.remove(wanted, 1)
 	check(`no dev game, {label}: publishes live with its own map`, made.ok and same(made.calls, wanted))
+	check(
+		`no dev game, {label}: a notice only for a release`,
+		has(made.text, "::notice::There is no dev game") == (case.event == nil and case.from == nil)
+	)
 end
 stops("no dev game, dev/1", { config = solo, branch = "dev/1" }, true, "Dev publishing is off")
-stops("no dev game, release", { config = solo }, false, "This release needs the dev game's map")
+stops(
+	"no dev game, LIVE, dev/1",
+	{ config = with({ dev = NO_DEV }), branch = "dev/1", from = "feature" },
+	true,
+	"Dev publishing is off"
+)
+stops(
+	"half a dev game, release",
+	{ config = with({ dev = { universeId = 221, startPlaceId = 0 } }) },
+	false,
+	"This release needs the dev game's map"
+)
 
 local bare = run("no Products module", { products = {} })
 local bareCalls = publishCalls(LIVE, DEV)
@@ -546,6 +564,11 @@ for label, products in
 do
 	stops(`Products with {label}`, { products = products }, false, "")
 end
+local listless = run("Products without its lists, message", { products = { ["Products.luau"] = "return {}" } })
+check(
+	"Products without its lists: no script path",
+	has(listless.text, "The item check could not finish: Products needs Packs and Passes")
+)
 
 local keyless = run("restart only without a key", { event = "workflow_dispatch", action = "restart only", key = "" })
 check("restart only without a key: fails and calls nothing", not keyless.ok and #keyless.calls == 0)

@@ -56,6 +56,13 @@ local function warn(message: string)
 	print(Release.Annotation("warning", message))
 end
 
+local function hasNoDevGame(): boolean
+	local read, alone = pcall(function()
+		return Release.HasNoDevGame(Release.Config(fs.readFile("roblox.json")))
+	end)
+	return read and alone
+end
+
 local commands: { [string]: () -> () } = {}
 
 function commands.look()
@@ -109,7 +116,7 @@ function commands.look()
 	output("order", if problem then "refused" else "ok")
 	output("order_reason", problem or "")
 
-	if branch ~= "main" or event ~= "push" then
+	if branch ~= "main" or event ~= "push" or hasNoDevGame() then
 		return
 	end
 	local listed, waiting = pcall(function()

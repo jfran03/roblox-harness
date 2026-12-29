@@ -107,6 +107,8 @@ function commands.plan()
 		fail(`Not published: {plan.reason}`)
 	elseif plan.result == "skip" then
 		notice(`Not published: {plan.reason}`)
+	elseif plan.reason ~= "" then
+		notice(plan.reason)
 	end
 end
 

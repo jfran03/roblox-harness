@@ -83,6 +83,7 @@ type Case = {
 	runsTotal: number?,
 	jobsTotal: number?,
 	missing: string?,
+	config: string?,
 }
 
 local function at(run: number, attempt: number): string
@@ -116,6 +117,8 @@ local function numbers(file: string): string?
 	return table.concat(found, ",")
 end
 
+local BOTH = '{"dev":{"universeId":221,"startPlaceId":222}}'
+
 local cases = 0
 local function look(case: Case)
 	cases += 1
@@ -127,6 +130,7 @@ local function look(case: Case)
 		end
 	end
 
+	fs.writeFile(`{work}/roblox.json`, case.config or BOTH)
 	local sha = case.sha or fix
 	local runs: { any } = {
 		{ id = CURRENT, head_sha = sha, head_branch = "main", status = "in_progress", updated_at = at(CURRENT, 0) },
@@ -270,6 +274,23 @@ end
 local unlisted = look({ runs = { PUBLISHED, STOPPED }, pulls = { PULLS[2] } })
 check("release without a pull request: nothing is said to wait", unlisted.waiting == nil)
 check("release without a pull request: names it", has(unlisted.text, release))
+
+for label, config in
+	{
+		["no dev IDs"] = '{"dev":{"universeId":0,"startPlaceId":0}}',
+		["no dev section"] = "{}",
+	}
+do
+	local alone = look({ runs = { PUBLISHED, STOPPED }, pulls = { PULLS[2] }, config = config })
+	check(`{label}, release without a pull request: no warning`, not has(alone.text, "::warning::"))
+	check(`{label}, release without a pull request: still in order`, alone.order == "ok" and alone.mine == "2")
+	local lost = look({ runs = { PUBLISHED, STOPPED }, missing = "/pulls", config = config })
+	check(`{label}, pull request lookup failed: still warns`, has(lost.text, "::warning::The merged pull request"))
+end
+for label, config in { ["half a dev game"] = '{"dev":{"universeId":221,"startPlaceId":0}}', ["bad config"] = "{" } do
+	local strict = look({ runs = { PUBLISHED, STOPPED }, pulls = { PULLS[2] }, config = config })
+	check(`{label}, release without a pull request: warns`, has(strict.text, "::warning::The pull requests waiting"))
+end
 
 local older = look({ runs = { PUBLISHED, { id = 3, sha = newer, attempts = { "success" } } }, tip = newer })
 check("older commit: refused", older.order == "refused")

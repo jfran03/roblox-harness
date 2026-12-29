@@ -371,7 +371,11 @@ do
 		release[key] = value
 	end
 	ends(`dev publish, {label}`, plan(push), "skip", name)
-	ends(`release, {label}`, plan(release), "stop", name)
+	local shipped = plan(release)
+	publishes(`release, {label}`, shipped, "live", "live")
+	check(`release, {label}: says which map`, has(shipped.reason, "no dev game") and has(shipped.reason, "live map"))
+	check(`release, {label}: names the branch`, has(shipped.reason, "dev/summer"))
+	check(`urgent fix, {label}: nothing to say`, plan(changes).reason == "")
 	ends(`manual dev map, {label}`, manual("main", "publish", "dev", changes), "stop", name)
 	publishes(`urgent fix, {label}`, plan(changes), "live", "live")
 	publishes(`by hand, {label}`, manual("main", "publish", "choose", changes), "live", "live")
@@ -380,9 +384,25 @@ do
 		unsure.unpublished = history
 		publishes(`unknown history, {label}`, plan(unsure), "live", "live")
 	end
-	local held = table.clone(changes)
-	held.unpublished = RELEASE
-	ends(`fix after a stopped release, {label}`, plan(held), "stop", "never confirmed")
+	for _, from in { "fix/b", "feature", "dev/summer" } do
+		local held = table.clone(changes)
+		held.unpublished = RELEASE
+		held.pulls = { pull(from, "main") }
+		publishes(`{from} after an unpublished release, {label}`, plan(held), "live", "live")
+	end
+	local unnamed = table.clone(changes)
+	unnamed.pulls = { headless }
+	publishes(`unreadable branch, {label}`, plan(unnamed), "live", "live")
+	for tip, problem in { [MOVED] = "no longer the tip", [""] = "could not be read" } do
+		local late = table.clone(release)
+		late.attempt, late.tip = "2", tip
+		local made = plan(late)
+		ends(`rerun of a release, tip '{tip}', {label}`, made, "stop", problem)
+		check(
+			`rerun of a release, tip '{tip}', {label}: no map to choose`,
+			has(made.reason, "se Run workflow on main.") and not has(made.reason, "choose")
+		)
+	end
 end
 for label, dev in
 	{
@@ -395,6 +415,9 @@ do
 	local partly = broken(function(c)
 		c.dev = dev
 	end)
+	ends(`release, {label}`, plan({ config = partly, pulls = RELEASE }), "stop", "needs the dev game's map")
+	ends(`fix after a release, {label}`, plan({ config = partly, unpublished = RELEASE }), "stop", "never confirmed")
+	ends(`dev publish, {label}`, plan({ config = partly, branch = "dev/summer", pulls = devPush.pulls }), "skip", "dev")
 	ends(`unknown history, {label}`, plan({ config = partly, unpublished = false }), "stop", "could not be checked")
 	ends(`by hand, {label}`, manual("main", "publish", "choose", { config = partly }), "stop", "Choose the map")
 end
@@ -547,6 +570,16 @@ do
 	check(`gate: {head} fails`, not passed and has(said, REFUSAL) and has(said, head))
 	check(`gate: {head} into another branch`, (gate(head, { base = "dev/summer" })))
 	check(`gate: {head} in INDEV`, (gate(head, { config = stated("INDEV") })))
+end
+local ALONE = "This game is LIVE, so features go into the open `dev/` branch and ship together when it is merged; "
+	.. "urgent fixes use a `fix/` branch; merging this PR anyway will publish it to players."
+for label, alone in { ["no dev IDs"] = noDevIds, ["no dev section"] = noDev } do
+	local passed, said = gate("feature", { config = alone })
+	check(`gate, {label}: fails`, not passed and has(said, ALONE))
+	check(`gate, {label}: no dev game to try it in`, not has(said, "dev game"))
+	for _, head in { "dev/summer", "fix/crash", "revert-12-dev/summer" } do
+		check(`gate, {label}: {head} passes`, (gate(head, { config = alone })))
+	end
 end
 check("gate: a fork in INDEV", (gate("x", { config = stated("INDEV"), headRepository = "someone/game" })))
 check("gate: LIVE state is LIVE", not gate("feature", { config = stated("LIVE") }))

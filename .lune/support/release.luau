@@ -164,7 +164,7 @@ local function devPlace(config: any): (string?, string?, string?)
 	return universeId, placeId, nil
 end
 
-local function hasNoDevGame(config: any): boolean
+function Release.HasNoDevGame(config: any): boolean
 	local dev = config.dev
 	if dev == nil then
 		return true
@@ -258,7 +258,7 @@ function Release.Plan(input: Input): Plan
 		return plan
 	end
 
-	local onlyLiveMap = hasNoDevGame(config)
+	local onlyLiveMap = Release.HasNoDevGame(config)
 	if manual and not dev and choice == "choose" and not onlyLiveMap then
 		return halted("stop", `Choose the map {WHICH_MAP}.`)
 	end
@@ -277,20 +277,23 @@ function Release.Plan(input: Input): Plan
 		end
 		if target == "live" then
 			local release = fromDevBranch(pull, input.repository)
-			if release == nil then
+			if onlyLiveMap then
+				if release then
+					plan.reason = `There is no dev game, so {pull.head.ref} uses the live map.`
+				end
+			elseif release == nil then
 				return halted("stop", "The merged pull request's branch could not be read, so the map is unknown.")
-			end
-			if release then
+			elseif release then
 				map = "dev"
 			else
 				local waiting = unpublishedReleases(input.unpublished, input.repository)
-				if not waiting and not onlyLiveMap then
+				if not waiting then
 					return halted(
 						"stop",
 						`It could not be checked whether main holds a release that was never published. Rerun this run, or use Run workflow on main and choose the map {WHICH_MAP}.`
 					)
 				end
-				if waiting and #waiting > 0 then
+				if #waiting > 0 then
 					return halted(
 						"stop",
 						`main holds a release whose publish was never confirmed, {table.concat(waiting, ", ")}: use Run workflow on main and choose the map {WHICH_MAP}.`
@@ -314,6 +317,7 @@ function Release.Plan(input: Input): Plan
 		local release = target == "live" and map == "dev"
 		local how = if target == "dev"
 			then `Run workflow on {input.branch}`
+			elseif onlyLiveMap then "Run workflow on main"
 			elseif release then "Run workflow on main and choose the `dev` map"
 			else `Run workflow on main and choose the map {WHICH_MAP}`
 		if not input.tip or not string.match(input.tip, "^%x+$") then
@@ -350,8 +354,11 @@ function Release.Gate(input: GateInput): (boolean, string)
 			end
 		end
 	end
+	local features = if Release.HasNoDevGame(input.config)
+		then "ship together when it is merged"
+		else "are tried in the dev game first"
 	return false,
-		`{input.head} may not go into main. This game is LIVE, so features go into the open \`dev/\` branch and are tried in the dev game first; urgent fixes use a \`fix/\` branch; merging this PR anyway will publish it to players.`
+		`{input.head} may not go into main. This game is LIVE, so features go into the open \`dev/\` branch and {features}; urgent fixes use a \`fix/\` branch; merging this PR anyway will publish it to players.`
 end
 
 local function oneLine(value: string): string
@@ -428,7 +435,9 @@ end
 
 function Release.CheckItems(universeId: string, products: any, get: (string) -> Response): (boolean, string)
 	local checked, ok, message = pcall(function(): (boolean, string)
-		assert(type(products.Packs) == "table" and type(products.Passes) == "table", "Products needs Packs and Passes")
+		if type(products) ~= "table" or type(products.Packs) ~= "table" or type(products.Passes) ~= "table" then
+			error("Products needs Packs and Passes", 0)
+		end
 		local passes =
 			listed(`{API}/game-passes/v1/universes/{universeId}/game-passes/creator`, "gamePasses", "gamePassId", get)
 		local packs = listed(
