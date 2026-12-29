@@ -632,6 +632,31 @@ check("published, restart refused: summary", has(late.summary, "The game WAS pub
 local cancelled = run("cancelled while publishing", { cancel = true })
 check("cancelled while publishing: outcome unknown", has(cancelled.summary, UNKNOWN))
 
+for label, case: Case in
+	{
+		["no answer"] = { answers = { ["send.status"] = "none" } },
+		["never confirmed"] = { answers = { ["poll.body"] = '{"done":false}' } },
+		["cancelled"] = { cancel = true },
+	}
+do
+	for branch, restarts in { main = false, ["dev/1"] = true } do
+		local each = table.clone(case)
+		each.config = calm
+		each.branch = branch
+		local made = run(`{label} on {branch}, live restarts off`, each)
+		check(`{label} on {branch}, live restarts off: outcome unknown`, has(made.summary, UNKNOWN))
+		check(
+			`{label} on {branch}, live restarts off: suggests a restart only where it works`,
+			has(made.summary, "restart only") == restarts
+		)
+		check(`{label} on {branch}, live restarts off: says when to publish again`, has(made.summary, "publish again"))
+	end
+	check(
+		`{label}, live restarts on: suggests a restart`,
+		has(run(`{label}, live restarts on`, case).summary, "restart only")
+	)
+end
+
 fs.removeDir(workDir)
 
 if #failures > 0 then

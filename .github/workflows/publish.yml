@@ -249,13 +249,19 @@ jobs:
           OUTCOME: ${{ steps.publish.outcome }}
           PUBLISHED: ${{ steps.publish.outputs.published }}
           RESTART_ONLY: ${{ steps.decide.outputs.restart }}
+          RESTART_MINUTES: ${{ steps.plan.outputs.restart_minutes }}
         run: |
           set -euo pipefail
+          if [ "$RESTART_MINUTES" = 0 ]; then
+            published="nothing more is needed, because this game's restarts are off"
+          else
+            published="use Run workflow with \`restart only\`"
+          fi
           case "$RESTART_ONLY:$OUTCOME:$PUBLISHED" in
             true:*) message="This run only restarts servers, and that did not finish. Nothing was published." ;;
             *:success:* | *:yes) message="The game WAS published, but its servers were not restarted. Use Run workflow with \`restart only\`." ;;
             *:failure:no | *:skipped:* | ::*) message="Not published: this run stopped before anything reached the game. The first error says why." ;;
-            *) message="It is unknown whether the game was published. Check the place's version history in Roblox. If the new version is there, use Run workflow with \`restart only\`; if not, publish again." ;;
+            *) message="It is unknown whether the game was published. Check the place's version history in Roblox. If the new version is there, $published; if not, publish again." ;;
           esac
           echo "::error::$message"
           printf '### This run failed\n\n%s\n' "$message" >> "$GITHUB_STEP_SUMMARY"
